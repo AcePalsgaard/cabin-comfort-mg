@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Celebration
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.AlertDialog
@@ -51,6 +52,7 @@ private const val API_ORG_URL = "https://github.com/SAIC-iSmart-API"
 @Composable
 fun AboutScreen(
     appVersion: String,
+    onSendLog: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val uriHandler = LocalUriHandler.current
@@ -149,6 +151,27 @@ fun AboutScreen(
             }
         }
 
+        // Help: the log shows what MG answered, which we can't see otherwise.
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Something not working?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Send the app's log to the developer. It shows what MG's servers answered. " +
+                        "No password, username or car ID is included. You see the mail before it's sent.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                FilledTonalButton(onClick = onSendLog) {
+                    Icon(Icons.Rounded.BugReport, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Send log")
+                }
+            }
+        }
+
         // Privacy
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -159,7 +182,8 @@ fun AboutScreen(
                 Text("Privacy", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
                     "Your login is stored encrypted on this phone and only sent to MG's own servers. " +
-                        "The app has no ads, no analytics and no servers of its own.",
+                        "The app has no ads, no analytics and no servers of its own. " +
+                        "The log only leaves the phone if you send it yourself.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 TextButton(

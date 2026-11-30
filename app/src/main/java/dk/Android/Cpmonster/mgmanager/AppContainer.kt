@@ -6,7 +6,7 @@ import android.content.pm.ApplicationInfo
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.util.Log
+import dk.Android.Cpmonster.mgmanager.diag.AppLog as Log
 import dk.Android.Cpmonster.mgmanager.climate.ClimateSession
 import dk.Android.Cpmonster.mgmanager.data.auth.AuthRepository
 import dk.Android.Cpmonster.mgmanager.data.db.AppDatabase
@@ -171,6 +171,7 @@ class MGApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Log.init(this)
         container = AppContainer(this)
         container.onAppStart()
     }

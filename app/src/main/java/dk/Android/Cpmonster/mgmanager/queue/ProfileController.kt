@@ -1,7 +1,7 @@
 package dk.Android.Cpmonster.mgmanager.queue
 
 import android.content.Context
-import android.util.Log
+import dk.Android.Cpmonster.mgmanager.diag.AppLog as Log
 import dk.Android.Cpmonster.mgmanager.climate.ClimateSession
 import dk.Android.Cpmonster.mgmanager.data.db.Profile
 import dk.Android.Cpmonster.mgmanager.data.db.ProfileKind

@@ -62,7 +62,7 @@ import androidx.lifecycle.viewModelScope
 import dk.Android.Cpmonster.mgmanager.AppContainer
 import dk.Android.Cpmonster.mgmanager.saic.SaicLoginRejectedException
 import dk.Android.Cpmonster.mgmanager.saic.SaicRegion
-import android.util.Log
+import dk.Android.Cpmonster.mgmanager.diag.AppLog as Log
 import dk.Android.Cpmonster.mgmanager.saic.SaicNetworkException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -142,6 +142,7 @@ class LoginViewModel(private val c: AppContainer) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: SaicLoginRejectedException) {
+                Log.w(TAG, "Login: MG said no: ${e.message}")
                 e.message ?: "Wrong username or password"
             } catch (e: SaicNetworkException) {
                 Log.w(TAG, "Login: network", e)
@@ -160,6 +161,11 @@ class LoginViewModel(private val c: AppContainer) : ViewModel() {
                 _ui.update { it.copy(busy = false, error = error) }
             }
         }
+    }
+
+    /** Mails us the app log, so we can see what MG answered. */
+    fun sendLog(context: android.content.Context) {
+        viewModelScope.launch { dk.Android.Cpmonster.mgmanager.diag.LogShare.send(context, c.auth.state.first()) }
     }
 
     /** Guest mode: look around with a pretend car. Nothing is sent to MG. */
@@ -324,6 +330,11 @@ fun LoginScreen(viewModel: LoginViewModel, modifier: Modifier = Modifier) {
 
             ui.error?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                val context = androidx.compose.ui.platform.LocalContext.current
+                TextButton(
+                    onClick = { viewModel.sendLog(context) },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                ) { Text("Send log to the developer") }
             }
 
             Button(

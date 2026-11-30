@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -263,7 +264,14 @@ private fun MainNav(viewModel: SettingsViewModel, auth: AuthState, modifier: Mod
                         },
                     )
 
-                    Screen.About -> AboutScreen(appVersion = appVersion)
+                    Screen.About -> AboutScreen(
+                        appVersion = appVersion,
+                        onSendLog = {
+                            scope.launch {
+                                dk.Android.Cpmonster.mgmanager.diag.LogShare.send(context, container.auth.state.first())
+                            }
+                        },
+                    )
 
                     Screen.Schedule -> dk.Android.Cpmonster.mgmanager.ui.schedule.ScheduleScreen(
                         viewModel = viewModel(

@@ -63,11 +63,16 @@ class SaicApi(
             // HTTP 401/403 on the login itself: wrong password, or MG blocking the account for a while.
             throw SaicLoginRejectedException("MG didn't accept the login (${e.message})")
         } catch (e: SaicApiException) {
-            throw SaicLoginRejectedException(e.message ?: "Login failed")
+            // Keep MG's code: it's how we can tell e.g. an expired account from a wrong password.
+            val why = e.message ?: "Login failed"
+            throw SaicLoginRejectedException(if (e.code >= 0) "$why (code ${e.code})" else why)
         }
         val token = data?.optString("access_token").orEmpty()
         val expires = data?.optLong("expires_in", 0L) ?: 0L
-        if (token.isEmpty() || expires <= 0) throw SaicLoginRejectedException("Login failed – check your credentials")
+        if (token.isEmpty() || expires <= 0) {
+            dk.Android.Cpmonster.mgmanager.diag.AppLog.w("SaicApi", "Login answer without token, fields: ${data?.keys()?.asSequence()?.toList()}")
+            throw SaicLoginRejectedException("Login failed – check your credentials")
+        }
         userToken = token
         return LoginResult(token, expires, data?.optString("user_name")?.ifBlank { null })
     }
@@ -81,9 +86,9 @@ class SaicApi(
             val config = CarConfig.parse(o.optJSONArray("vehicleModelConfiguration"))
             if (!configLogged) {
                 configLogged = true
-                // No VIN in the log. Read with: adb logcat -s SaicApi
+                // No VIN in the log: it also goes in the "Send log" file.
                 runCatching {
-                    android.util.Log.i(
+                    dk.Android.Cpmonster.mgmanager.diag.AppLog.i(
                         "SaicApi",
                         "Vehicle config for ${o.str("modelName")} ${o.str("modelYear")} series ${o.str("series")}: " +
                             CarConfig.describe(config),
@@ -212,7 +217,7 @@ class SaicApi(
     private fun unwrap(env: Envelope, requestEventId: String?): JSONObject? {
         val code = env.json.optInt("code", -1)
         val msg = env.json.optString("message", "Unknown error")
-        if (code == 401 || code == 403) throw SaicAuthException(msg)
+        if (code == 401 || code == 403) throw SaicAuthException("$msg (code $code)")
         // Final answers: polling the same event again won't change them.
         if (code == CODE_CAR_BLOCKED) {
             // Code 8 covers several reasons. Some pass by themselves: retry those like any failure.
@@ -284,16 +289,18 @@ class SaicApi(
             parse(response)
         } catch (e: SaicNetworkException) {
             ServerStatus.end(probe, ok = false)
+            dk.Android.Cpmonster.mgmanager.diag.AppLog.w("SaicApi", "$method $path -> ${e.message}")
             throw e
         } catch (e: Exception) {
             // A real answer (auth error etc.): the server is up.
             ServerStatus.end(probe, ok = true)
+            dk.Android.Cpmonster.mgmanager.diag.AppLog.w("SaicApi", "$method $path -> ${e::class.simpleName}: ${e.message}")
             throw e
         }
         ServerStatus.end(probe, ok = true)
         // Every call and MG's answer (no data, no tokens): needed to read field tests in release builds.
         val j = envelope.json
-        android.util.Log.i(
+        dk.Android.Cpmonster.mgmanager.diag.AppLog.i(
             "SaicApi",
             "$method $path event-id=${headers["event-id"]} -> code=${j.opt("code")} " +
                 "msg=${j.optString("message")} eventId=${envelope.eventId} data=${j.has("data")}",
@@ -327,7 +334,7 @@ class SaicApi(
             if (r.code == 401 || r.code == 403) {
                 // Keep MG's own reason when there is one: it's what we show the user.
                 val reason = runCatching { JSONObject(decrypted()).optString("message") }.getOrNull()
-                throw SaicAuthException(reason?.ifBlank { null } ?: "HTTP ${r.code}")
+                throw SaicAuthException(reason?.ifBlank { null }?.let { "$it (HTTP ${r.code})" } ?: "HTTP ${r.code}")
             }
             if (!r.isSuccessful) throw SaicNetworkException("HTTP ${r.code}")
             val text = try {

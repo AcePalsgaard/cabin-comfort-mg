@@ -1,6 +1,6 @@
 package dk.Android.Cpmonster.mgmanager.queue
 
-import android.util.Log
+import dk.Android.Cpmonster.mgmanager.diag.AppLog as Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey

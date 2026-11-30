@@ -1,7 +1,7 @@
 package dk.Android.Cpmonster.mgmanager.queue
 
 import android.content.Context
-import android.util.Log
+import dk.Android.Cpmonster.mgmanager.diag.AppLog as Log
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType

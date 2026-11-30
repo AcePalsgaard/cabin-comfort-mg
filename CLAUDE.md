@@ -36,8 +36,8 @@ Owner: Christian (Denmark). Use Danish date/time format (24h, day-month-year). K
 - Upload key: `keystore/` (not in SVN). Play service account key: `%USERPROFILE%\.keys\...json`.
 - Release (Gradle Play Publisher):
   1. Bump `versionCode` and `versionName` in `app/build.gradle.kts`.
-  2. Update release notes in `app/src/main/play/release-notes/{en-GB,da-DK}/{internal,alpha}.txt` (max 500 chars).
+  2. Update release notes in `app/src/main/play/release-notes/{en-GB,da-DK}/{internal,beta}.txt` (max 500 chars).
      en-GB `internal.txt` is also the in-app "What's new" popup. Keep notes short and plain: few words, nothing technical.
   3. `.\gradlew publishReleaseBundle` → internal testing.
-  4. `.\gradlew promoteReleaseArtifact` → copies internal to closed testing (alpha). Open testing is `--promote-track beta`.
+  4. `.\gradlew promoteReleaseArtifact` → copies internal to open testing (beta). Closed testing (alpha) is not used.
 - Don't use `publishBundle` (it would include other variants).

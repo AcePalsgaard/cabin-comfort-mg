@@ -92,10 +92,10 @@ val playCredentials: String = System.getenv("PLAY_CREDENTIALS")
 play {
     serviceAccountCredentials.set(file(playCredentials))
     defaultToAppBundles.set(true)
-    // publishBundle -> internal testing; promoteReleaseArtifact -> copies that release to closed testing (alpha).
+    // publishReleaseBundle -> internal testing; promoteReleaseArtifact -> copies that release to open testing (beta). Closed testing is not used.
     track.set("internal")
     fromTrack.set("internal")
-    promoteTrack.set("alpha")
+    promoteTrack.set("beta")
 }
 
 dependencies {

@@ -1,7 +1,3 @@
-What's new in 1.6.1:
-• Never sends anything to the car while it's unlocked or being driven
-• More stable in the background
-• Shows what's happening while the heating starts
-• Turns off seat and window heating when it's done
-• Fewer failed starts and quicker updates
-• Steering wheel heating is greyed out on cars without it
+What's new in 1.7:
+• Shows if the car is locked
+• "Send log" button on the About screen, to help us fix problems

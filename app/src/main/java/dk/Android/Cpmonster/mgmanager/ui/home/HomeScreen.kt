@@ -1,26 +1,5 @@
 package dk.Android.Cpmonster.mgmanager.ui.home
 
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.AlarmOn
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -30,69 +9,97 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
+import androidx.compose.material.icons.rounded.AirlineSeatReclineNormal
+import androidx.compose.material.icons.rounded.AlarmOn
 import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.EvStation
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Thermostat
+import androidx.compose.material.icons.rounded.TireRepair
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Window
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -103,25 +110,19 @@ import dk.Android.Cpmonster.mgmanager.AppContainer
 import dk.Android.Cpmonster.mgmanager.data.db.Profile
 import dk.Android.Cpmonster.mgmanager.data.db.ProfileKind
 import dk.Android.Cpmonster.mgmanager.data.db.VehicleState
+import dk.Android.Cpmonster.mgmanager.data.model.CarColor
 import dk.Android.Cpmonster.mgmanager.data.profile.ActiveProfile
 import dk.Android.Cpmonster.mgmanager.data.profile.ProfileSuggester
 import dk.Android.Cpmonster.mgmanager.queue.JobType
 import dk.Android.Cpmonster.mgmanager.saic.ServerSnapshot
 import dk.Android.Cpmonster.mgmanager.saic.ServerStatus
-import dk.Android.Cpmonster.mgmanager.data.model.CarColor
 import dk.Android.Cpmonster.mgmanager.ui.car.BodyStyle
 import dk.Android.Cpmonster.mgmanager.ui.car.CarSilhouette
 import dk.Android.Cpmonster.mgmanager.ui.car.carColor
 import dk.Android.Cpmonster.mgmanager.ui.car.rememberCarPhoto
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.draw.drawWithContent
+import dk.Android.Cpmonster.mgmanager.ui.components.CommandStatus
+import dk.Android.Cpmonster.mgmanager.ui.components.CommandStatusIcon
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -152,10 +153,17 @@ data class HomeUi(
     val extras: String? = null,
     /** What starting the heating is doing right now, e.g. "Car is plugged in – starting a charge…". */
     val climateStep: String? = null,
+    /** Jobs currently waiting in the command queue. */
+    val waitingJobs: Set<JobType> = emptySet(),
 )
 
 private data class QueueView(
-    val refreshing: Boolean, val sending: Boolean, val dropped: String?, val extras: Set<JobType>, val step: String?,
+    val refreshing: Boolean,
+    val sending: Boolean,
+    val dropped: String?,
+    val extras: Set<JobType>,
+    val step: String?,
+    val waiting: Set<JobType>,
 )
 
 /** Small line for extras still waiting for the car. */
@@ -177,12 +185,29 @@ class HomeViewModel(private val c: AppContainer) : ViewModel() {
         combine(c.vehicle.state, c.settings.carColor, c.settings.carPhoto) { v, o, p -> Triple(v, o, p) },
         c.profiles.profiles,
         c.profiles.active,
-        combine(c.queue.refreshing, c.queue.sending, c.queue.lastDropped, c.queue.extrasWaiting, c.queue.climateStep) { r, s, d, x, st -> QueueView(r, s, d, x, st) },
+        combine(
+            combine(c.queue.refreshing, c.queue.sending, c.queue.lastDropped) { r, s, d -> Triple(r, s, d) },
+            combine(c.queue.extrasWaiting, c.queue.climateStep, c.queue.waitingTypes) { x, st, wt -> Triple(x, st, wt) },
+        ) { (r, s, d), (x, st, wt) -> QueueView(r, s, d, x, st, wt) },
         dismissedFor,
     ) { (vehicle, colorOverride, photo), profiles, active, q, dismissed ->
         val suggestion = ProfileSuggester.suggest(vehicle?.exteriorTemp, profiles, active?.id)
             ?.takeIf { it.id != dismissed }
-        HomeUi(vehicle, profiles, active?.id, active, suggestion, q.refreshing, q.dropped, colorOverride, photo, q.sending, extrasText(q.extras), q.step)
+        HomeUi(
+            vehicle = vehicle,
+            profiles = profiles,
+            activeId = active?.id,
+            active = active,
+            suggestion = suggestion,
+            syncing = q.refreshing,
+            notice = q.dropped,
+            carColorOverride = colorOverride,
+            carPhoto = photo,
+            sending = q.sending,
+            extras = extrasText(q.extras),
+            climateStep = q.step,
+            waitingJobs = q.waiting,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUi())
 
     init {
@@ -269,12 +294,25 @@ fun HomeScreen(
         modifier = modifier.fillMaxSize(),
     ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        // Landscape / wide screens: car on the left, suggestion and profiles on the right,
-        // each scrolling on its own. One full-width card looked stretched and pushed the profiles off-screen.
         val wide = dk.Android.Cpmonster.mgmanager.ui.components.isWideLayout()
         val carPart: @Composable ColumnScope.() -> Unit = {
             if (isDemo) DemoBanner(onExitDemo)
-            HeroCard(ui.vehicle, ui.syncing, ui.sending, ui.climateStep, ui.extras, ui.notice, activeProfile, accent, carColor(ui.carColorOverride, ui.vehicle), rememberCarPhoto(ui.carPhoto), server, onRefresh = { viewModel.refresh() })
+            HeroCard(
+                v = ui.vehicle,
+                syncing = ui.syncing,
+                sending = ui.sending,
+                step = ui.climateStep,
+                extras = ui.extras,
+                notice = ui.notice,
+                activeProfile = activeProfile,
+                displayProfile = activeProfile ?: ui.suggestion ?: ui.profiles.firstOrNull(),
+                accent = accent,
+                paint = carColor(ui.carColorOverride, ui.vehicle),
+                photo = rememberCarPhoto(ui.carPhoto),
+                server = server,
+                waitingJobs = ui.waitingJobs,
+                onRefresh = { viewModel.refresh() },
+            )
         }
         val profilesPart: @Composable ColumnScope.() -> Unit = {
             AnimatedVisibility(visible = ui.suggestion != null) {
@@ -342,7 +380,6 @@ fun HomeScreen(
             Row(
                 Modifier
                     .fillMaxSize()
-                    // Keep clear of a camera cutout on the side in landscape.
                     .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
                     .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -392,6 +429,82 @@ private fun DemoBanner(onExit: () -> Unit) {
     }
 }
 
+/**
+ * Command status icons shown in the HeroCard status box when a profile is running / sending.
+ */
+@Composable
+fun ActiveCommandIcons(
+    profile: Profile,
+    isActive: Boolean,
+    waitingJobs: Set<JobType>,
+    modifier: Modifier = Modifier,
+    size: Dp = 28.dp,
+    iconSize: Dp = 16.dp,
+) {
+    val climateStatus = when {
+        JobType.CLIMATE in waitingJobs && isActive -> CommandStatus.WAITING
+        isActive -> CommandStatus.ON
+        else -> CommandStatus.OFF
+    }
+    val seatsStatus = when {
+        JobType.SEATS in waitingJobs && isActive -> CommandStatus.WAITING
+        isActive && (profile.seatLeft > 0 || profile.seatRight > 0) -> CommandStatus.ON
+        else -> CommandStatus.OFF
+    }
+    val swStatus = when {
+        JobType.STEERING_WHEEL in waitingJobs && isActive -> CommandStatus.WAITING
+        isActive && profile.steeringWheel -> CommandStatus.ON
+        else -> CommandStatus.OFF
+    }
+    val rwStatus = when {
+        JobType.REAR_WINDOW in waitingJobs && isActive -> CommandStatus.WAITING
+        isActive && profile.rearWindow -> CommandStatus.ON
+        else -> CommandStatus.OFF
+    }
+    val chargeStatus = when {
+        JobType.CHARGE_RESTORE in waitingJobs && isActive -> CommandStatus.WAITING
+        isActive && profile.chargeAssist -> CommandStatus.ON
+        else -> CommandStatus.OFF
+    }
+
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CommandStatusIcon(
+            icon = if (profile.kind == ProfileKind.COLD) Icons.Rounded.LocalFireDepartment else Icons.Rounded.AcUnit,
+            status = climateStatus,
+            size = size,
+            iconSize = iconSize,
+        )
+        CommandStatusIcon(
+            icon = Icons.Rounded.AirlineSeatReclineNormal,
+            status = seatsStatus,
+            size = size,
+            iconSize = iconSize,
+        )
+        CommandStatusIcon(
+            icon = Icons.Rounded.TireRepair,
+            status = swStatus,
+            size = size,
+            iconSize = iconSize,
+        )
+        CommandStatusIcon(
+            icon = Icons.Rounded.Window,
+            status = rwStatus,
+            size = size,
+            iconSize = iconSize,
+        )
+        CommandStatusIcon(
+            icon = Icons.Rounded.EvStation,
+            status = chargeStatus,
+            size = size,
+            iconSize = iconSize,
+        )
+    }
+}
+
 @Composable
 private fun HeroCard(
     v: VehicleState?,
@@ -401,10 +514,12 @@ private fun HeroCard(
     extras: String?,
     notice: String?,
     activeProfile: Profile?,
+    displayProfile: Profile?,
     accent: Color,
     paint: CarColor,
     photo: ImageBitmap?,
     server: ServerSnapshot?,
+    waitingJobs: Set<JobType> = emptySet(),
     onRefresh: () -> Unit,
 ) {
     val tint by animateColorAsState(accent, label = "hero")
@@ -454,13 +569,15 @@ private fun HeroCard(
                 val shown = rememberShownServerState(server, syncing)
                 Column(Modifier.weight(1f)) {
                     Text(v?.model ?: "Your MG", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                    val sub = when {
-                        sending -> "Sending to car…"
-                        syncing -> "Updating…"
-                        v?.updatedAt != null -> "Updated " + DateUtils.getRelativeTimeSpanString(
-                            v.updatedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
-                        )
-                        else -> "Waiting for car data"
+                    val sub = remember(v?.updatedAt, sending, syncing) {
+                        when {
+                            sending -> "Sending to car…"
+                            syncing -> "Updating…"
+                            v?.updatedAt != null -> "Updated " + DateUtils.getRelativeTimeSpanString(
+                                v.updatedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
+                            )
+                            else -> "Waiting for car data"
+                        }
                     }
                     Text(
                         listOfNotNull(v?.modelYear, sub).joinToString(" · "),
@@ -515,9 +632,29 @@ private fun HeroCard(
                 StatPill(Icons.Rounded.Thermostat, "Inside", v?.interiorTemp?.let { "$it°" }, null, Modifier.weight(1f))
                 StatPill(Icons.Rounded.BatteryStd, "Battery", v?.batterySoc?.let { "${it.toInt()}%" }, v?.batterySoc?.let { it.toFloat() / 100f }, Modifier.weight(1f))
             }
-            AnimatedVisibility(visible = extras != null && notice == null) {
+
+            if (displayProfile != null) {
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ActiveCommandIcons(
+                        profile = displayProfile,
+                        isActive = activeProfile != null,
+                        waitingJobs = waitingJobs,
+                    )
+                    extras?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else if (extras != null && notice == null) {
                 Text(
-                    extras.orEmpty(),
+                    extras,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 12.dp),

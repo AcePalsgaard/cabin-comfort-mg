@@ -93,6 +93,9 @@ class VehicleRepository(private val dao: VehicleDao, val memory: CarMemory) {
             exteriorTemp = status.exteriorTemp ?: st.exteriorTemp,
             interiorTemp = status.interiorTemp ?: st.interiorTemp,
             remoteClimateStatus = status.remoteClimateStatus,
+            lockStatus = status.lockStatus,
+            engineStatus = status.engineStatus,
+            handBrake = status.handBrake,
             updatedAt = System.currentTimeMillis(),
         )
         dao.upsert(st)

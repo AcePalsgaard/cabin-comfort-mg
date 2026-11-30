@@ -63,6 +63,7 @@ class Car:
         self.inside = outside + 2
         self.soc = 763  # 76.3 %
         self.climate_on = False
+        self.use = "parked"  # parked (locked) | unlocked | driving
         self.target_idx = 8
         self.seats = [0, 0]
         self.wheel = False
@@ -109,9 +110,9 @@ class Car:
             "frontRightSeatHeatLevel": self.seats[1],
             "steeringHeatLevel": 1 if self.wheel else 0,
             "rmtHtdRrWndSt": 1 if self.rear_window else 0,
-            "lockStatus": 1,
-            "engineStatus": 0,
-            "handBrake": 1,
+            "lockStatus": 0 if self.use == "unlocked" else 1,  # driving: doors auto-locked
+            "engineStatus": 1 if self.use == "driving" else 0,
+            "handBrake": 0 if self.use == "driving" else 1,
             "mileage": 123450,
             "batteryVoltage": 142,
         }
@@ -289,6 +290,7 @@ def make_handler(state: State):
             /mock/old-software?on=1|0      - 1: A/C refused while plugged in but not charging (default 1)
             /mock/fail-rate?rate=0.15      - share of calls that fail on purpose
             /mock/silent-steering?on=1|0   - 1: steering wheel commands never confirmed (code 4), like a real MG4
+            /mock/use?state=parked|unlocked|driving - someone opens or drives the car (driving also stops remote A/C)
             """
             q = {k: v[0] for k, v in parse_qs(url.query).items()}
             if url.path == "/mock/reject-logins":
@@ -325,6 +327,13 @@ def make_handler(state: State):
             elif url.path == "/mock/silent-steering":
                 state.silent_steering = q.get("on", "1") == "1"
                 log(f"MOCK: steering wheel never confirmed: {state.silent_steering}")
+            elif url.path == "/mock/use":
+                st = q.get("state", "parked")
+                with state.car.lock:
+                    state.car.use = st
+                    if st == "driving":
+                        state.car.climate_on = False  # the car takes over its own climate
+                log(f"MOCK: car {st}")
             elif url.path == "/mock/expire-tokens":
                 state.tokens.clear()
                 log("MOCK: all tokens expired")

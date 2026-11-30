@@ -26,10 +26,14 @@ android {
         applicationId = "dk.rhea.cabincomfort"
         minSdk = 30
         targetSdk = 37
-        versionCode = 7
-        versionName = "1.5"
+        versionCode = 8
+        versionName = "1.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // The "What's new" popup after an update shows the Play release notes, so they're written once.
+        val whatsNew = file("src/main/play/release-notes/en-GB/internal.txt").readText(Charsets.UTF_8).trim()
+        buildConfigField("String", "WHATS_NEW", "\"" + whatsNew.replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", "").replace("\n", "\\n") + "\"")
     }
 
     signingConfigs {

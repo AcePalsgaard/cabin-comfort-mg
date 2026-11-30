@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -14,6 +15,7 @@ import dk.Android.Cpmonster.mgmanager.data.model.CarColor
 import dk.Android.Cpmonster.mgmanager.data.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
@@ -40,6 +42,16 @@ class SettingsRepositoryImpl(
         val USER_ID = stringPreferencesKey("user_id")
         val CAR_COLOR = stringPreferencesKey("car_color")
         val CAR_PHOTO = longPreferencesKey("car_photo_at")
+        val WHATS_NEW_SEEN = intPreferencesKey("whats_new_seen")
+    }
+
+    /** versionCode whose "What's new" was last shown (or skipped on a fresh install); null = never. */
+    suspend fun whatsNewSeen(): Int? = dataStore.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .first()[PreferencesKeys.WHATS_NEW_SEEN]
+
+    suspend fun setWhatsNewSeen(versionCode: Int) {
+        dataStore.edit { it[PreferencesKeys.WHATS_NEW_SEEN] = versionCode }
     }
 
     /** When the user's own car photo was saved; null = no photo (use the drawing). */

@@ -170,11 +170,15 @@ class SaicApi(
 
     private fun parseStatus(data: JSONObject?): VehicleStatus {
         val b = data?.optJSONObject("basicVehicleStatus")
-        fun temp(key: String): Int? = b?.takeIf { it.has(key) && !it.isNull(key) }?.optInt(key)?.takeIf { it in -60..80 }
+        fun int(key: String): Int? = b?.takeIf { it.has(key) && !it.isNull(key) }?.optInt(key)
+        fun temp(key: String): Int? = int(key)?.takeIf { it in -60..80 }
         return VehicleStatus(
             exteriorTemp = temp("exteriorTemperature"),
             interiorTemp = temp("interiorTemperature"),
             remoteClimateStatus = b?.takeIf { it.has("remoteClimateStatus") }?.optInt("remoteClimateStatus"),
+            lockStatus = int("lockStatus"),
+            engineStatus = int("engineStatus"),
+            handBrake = int("handBrake"),
         )
     }
 

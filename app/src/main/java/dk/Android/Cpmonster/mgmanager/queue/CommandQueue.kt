@@ -73,7 +73,7 @@ class CommandQueue(
 
     val pendingCount: Flow<Int> = dao.countFlow()
     /** Kinds of job still waiting. */
-    private val waitingTypes: Flow<Set<JobType>> =
+    val waitingTypes: Flow<Set<JobType>> =
         dao.typesFlow().map { names -> names.mapNotNull { runCatching { JobType.valueOf(it) }.getOrNull() }.toSet() }
     /** Car data is being fetched (MG's servers are what we wait for). */
     val refreshing: Flow<Boolean> = waitingTypes.map { JobType.REFRESH_STATUS in it }
@@ -329,6 +329,11 @@ class CommandQueue(
     }
 
     /** Queue putting the car's charging back as it was (no-op if nothing was changed). */
+    /** Drop every car command not sent yet (the charge limit restore stays). */
+    suspend fun dropCommands() {
+        JobType.entries.filter { it.isCommand && it != JobType.CHARGE_RESTORE }.forEach { dao.deleteByKey(it.name) }
+    }
+
     suspend fun enqueueRestore() {
         if (!chargeAssist.hasChanges()) return
         val now = System.currentTimeMillis()

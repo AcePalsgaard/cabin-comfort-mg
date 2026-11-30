@@ -5,13 +5,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AcUnit
+import androidx.compose.material.icons.rounded.AirlineSeatReclineNormal
+import androidx.compose.material.icons.rounded.EvStation
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.TireRepair
+import androidx.compose.material.icons.rounded.Window
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -40,16 +49,17 @@ import dk.Android.Cpmonster.mgmanager.AppContainer
 import dk.Android.Cpmonster.mgmanager.data.db.Profile
 import dk.Android.Cpmonster.mgmanager.data.db.ProfileKind
 import dk.Android.Cpmonster.mgmanager.data.profile.ActiveProfile
-import dk.Android.Cpmonster.mgmanager.ui.home.color
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import dk.Android.Cpmonster.mgmanager.saic.CarFeatures
 import dk.Android.Cpmonster.mgmanager.saic.SeatHeating
 import dk.Android.Cpmonster.mgmanager.saic.Support
+import dk.Android.Cpmonster.mgmanager.ui.components.CommandStatus
+import dk.Android.Cpmonster.mgmanager.ui.components.CommandStatusIcon
+import dk.Android.Cpmonster.mgmanager.ui.home.color
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -85,6 +95,7 @@ class ProfileEditViewModel(private val c: AppContainer, id: Long) : ViewModel() 
 fun ProfileEditScreen(viewModel: ProfileEditViewModel, onDone: () -> Unit, modifier: Modifier = Modifier) {
     val p by viewModel.profile.collectAsStateWithLifecycle()
     val car by viewModel.car.collectAsStateWithLifecycle()
+
     val profile = p ?: run {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
@@ -99,7 +110,15 @@ fun ProfileEditScreen(viewModel: ProfileEditViewModel, onDone: () -> Unit, modif
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Section("Cabin") {
+        Section(
+            title = "Cabin",
+            icon = {
+                CommandStatusIcon(
+                    icon = if (profile.kind == ProfileKind.COLD) Icons.Rounded.LocalFireDepartment else Icons.Rounded.AcUnit,
+                    status = CommandStatus.OFF,
+                )
+            },
+        ) {
             val temp = profile.targetTemp.coerceIn(car.minTemp, car.maxTemp)
             LabeledValue("Temperature", "${temp}°C")
             Slider(
@@ -125,39 +144,69 @@ fun ProfileEditScreen(viewModel: ProfileEditViewModel, onDone: () -> Unit, modif
         }
 
         if (profile.kind == ProfileKind.COLD) {
-            Section("Heating") {
+            Section(
+                title = "Heating",
+                icon = {
+                    CommandStatusIcon(
+                        icon = Icons.Rounded.LocalFireDepartment,
+                        status = CommandStatus.OFF,
+                    )
+                },
+            ) {
                 when (car.seatHeating) {
                     SeatHeating.NONE -> Unit
                     SeatHeating.ON_OFF -> {
-                        SwitchRow("Front left seat", null, profile.seatLeft > 0) { on ->
+                        SwitchRow(
+                            label = "Front left seat",
+                            hint = null,
+                            checked = profile.seatLeft > 0,
+                            icon = { CommandStatusIcon(Icons.Rounded.AirlineSeatReclineNormal, CommandStatus.OFF) },
+                        ) { on ->
                             viewModel.edit { it.copy(seatLeft = if (on) 1 else 0) }
                         }
-                        SwitchRow("Front right seat", null, profile.seatRight > 0) { on ->
+                        SwitchRow(
+                            label = "Front right seat",
+                            hint = null,
+                            checked = profile.seatRight > 0,
+                            icon = { CommandStatusIcon(Icons.Rounded.AirlineSeatReclineNormal, CommandStatus.OFF) },
+                        ) { on ->
                             viewModel.edit { it.copy(seatRight = if (on) 1 else 0) }
                         }
                         HorizontalDivider()
                     }
                     else -> {
-                        SeatLevel("Front left seat", profile.seatLeft) { l -> viewModel.edit { it.copy(seatLeft = l) } }
-                        SeatLevel("Front right seat", profile.seatRight) { l -> viewModel.edit { it.copy(seatRight = l) } }
+                        SeatLevel(
+                            label = "Front left seat",
+                            level = profile.seatLeft,
+                            icon = { CommandStatusIcon(Icons.Rounded.AirlineSeatReclineNormal, CommandStatus.OFF) },
+                        ) { l -> viewModel.edit { it.copy(seatLeft = l) } }
+                        SeatLevel(
+                            label = "Front right seat",
+                            level = profile.seatRight,
+                            icon = { CommandStatusIcon(Icons.Rounded.AirlineSeatReclineNormal, CommandStatus.OFF) },
+                        ) { l -> viewModel.edit { it.copy(seatRight = l) } }
                         HorizontalDivider()
                     }
                 }
                 SwitchRow(
-                    "Steering wheel",
-                    when {
+                    label = "Steering wheel",
+                    hint = when {
                         car.steeringWheelSilenced -> "Your car doesn't answer this command. Tap here to try again"
                         car.steeringWheelHeat == Support.NO -> "Your car reports it has no remote steering wheel heating"
                         car.steeringWheelHeat == Support.NOT_REPORTED -> "Your car doesn't report this. On some MG4s it does nothing"
                         else -> "Turns off by itself after ~10 min"
                     },
-                    profile.steeringWheel && car.hasSteeringWheelHeat,
+                    checked = profile.steeringWheel && car.hasSteeringWheelHeat,
+                    icon = { CommandStatusIcon(Icons.Rounded.TireRepair, CommandStatus.OFF) },
                     enabled = car.hasSteeringWheelHeat,
                     onHintClick = if (car.steeringWheelSilenced) ({ viewModel.retrySteeringWheel() }) else null,
                 ) { on -> viewModel.edit { it.copy(steeringWheel = on) } }
-                SwitchRow("Rear window", null, profile.rearWindow) { on ->
-                    viewModel.edit { it.copy(rearWindow = on) }
-                }
+                SwitchRow(
+                    label = "Rear window",
+                    hint = null,
+                    checked = profile.rearWindow,
+                    icon = { CommandStatusIcon(Icons.Rounded.Window, CommandStatus.OFF) },
+                ) { on -> viewModel.edit { it.copy(rearWindow = on) } }
             }
         }
 
@@ -173,13 +222,17 @@ fun ProfileEditScreen(viewModel: ProfileEditViewModel, onDone: () -> Unit, modif
             Choice(listOf("1", "2", "3", "4"), runs - 1) { i -> viewModel.edit { it.copy(runs = i + 1) } }
         }
 
-        Section("Plugged in") {
+        Section(
+            title = "Plugged in",
+            icon = { CommandStatusIcon(Icons.Rounded.EvStation, CommandStatus.OFF) },
+        ) {
             SwitchRow(
-                "Work around the charging problem",
-                "Some MG4s won't ${if (profile.kind == ProfileKind.COLD) "heat" else "cool"} while plugged in but not " +
+                label = "Work around the charging problem",
+                hint = "Some MG4s won't ${if (profile.kind == ProfileKind.COLD) "heat" else "cool"} while plugged in but not " +
                     "charging. If that happens, the app starts a charge first – raising the charge limit a step " +
                     "if the battery is full – and sets everything back when it's done.",
-                profile.chargeAssist,
+                checked = profile.chargeAssist,
+                icon = { CommandStatusIcon(Icons.Rounded.EvStation, CommandStatus.OFF) },
             ) { on -> viewModel.edit { it.copy(chargeAssist = on) } }
         }
 
@@ -193,13 +246,23 @@ fun ProfileEditScreen(viewModel: ProfileEditViewModel, onDone: () -> Unit, modif
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
+private fun Section(
+    title: String,
+    icon: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (icon != null) icon()
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            }
             content()
         }
     }
@@ -218,11 +281,16 @@ private fun SwitchRow(
     label: String,
     hint: String?,
     checked: Boolean,
+    icon: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
     onHintClick: (() -> Unit)? = null,
     onChange: (Boolean) -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) {
+            icon()
+            Spacer(Modifier.width(10.dp))
+        }
         Column(Modifier.weight(1f)) {
             val labelColor = if (enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
             Text(label, style = MaterialTheme.typography.bodyLarge, color = labelColor)
@@ -241,9 +309,20 @@ private fun SwitchRow(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SeatLevel(label: String, level: Int, onChange: (Int) -> Unit) {
+private fun SeatLevel(
+    label: String,
+    level: Int,
+    icon: (@Composable () -> Unit)? = null,
+    onChange: (Int) -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                icon()
+                Spacer(Modifier.width(10.dp))
+            }
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+        }
         Choice(listOf("Off", "1", "2", "3"), level, onChange)
     }
 }

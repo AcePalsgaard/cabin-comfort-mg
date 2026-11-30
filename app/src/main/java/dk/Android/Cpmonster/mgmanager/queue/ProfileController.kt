@@ -6,6 +6,7 @@ import dk.Android.Cpmonster.mgmanager.climate.ClimateSession
 import dk.Android.Cpmonster.mgmanager.data.db.Profile
 import dk.Android.Cpmonster.mgmanager.data.db.ProfileKind
 import dk.Android.Cpmonster.mgmanager.data.db.VehicleState
+import dk.Android.Cpmonster.mgmanager.data.profile.ActiveProfile
 import dk.Android.Cpmonster.mgmanager.data.profile.ProfileRepository
 import dk.Android.Cpmonster.mgmanager.data.vehicle.VehicleRepository
 import dk.Android.Cpmonster.mgmanager.saic.CarFeatures
@@ -24,6 +25,11 @@ class ProfileController(
 
     private companion object {
         const val TAG = "ProfileController"
+        /**
+         * Right after the start the car's cached status may still be from before it was locked.
+         * The A/C only starts on a locked car, so an "unlocked" this early is old news.
+         */
+        const val IN_USE_GRACE_MS = 3 * 60_000L
     }
 
     suspend fun activate(profile: Profile) = lock.withLock {
@@ -69,6 +75,13 @@ class ProfileController(
     /** Alarm: the current run is over – start the next one or finish. */
     suspend fun onRunEnd() = lock.withLock { runEnded() }
 
+    /** Alarm during a run: fetch the car's status, so [reconcile] sees if someone is using the car. */
+    suspend fun onCheck() = lock.withLock {
+        val a = profiles.activeNow() ?: return@withLock
+        ClimateSession.scheduleCheck(context, a)
+        queue.enqueue(JobType.REFRESH_STATUS)
+    }
+
     private suspend fun runEnded() {
         val a = profiles.activeNow() ?: return
         val p = profiles.get(a.id) ?: return finish(null)
@@ -78,6 +91,8 @@ class ProfileController(
             ClimateSession.schedule(context, a)
             return
         }
+        // Last known status says someone is using the car: send nothing more, not even "off".
+        if (inUse(a, vehicle.current())) return endInUse(p)
         if (a.isLastRun || now >= a.sessionEndsAt) {
             // Also covers the app having been dead past the planned end.
             finish(p)
@@ -170,10 +185,28 @@ class ProfileController(
         }
     }
 
+    private fun inUse(a: ActiveProfile, state: VehicleState?): Boolean =
+        state?.carInUse == true && System.currentTimeMillis() - a.activatedAt >= IN_USE_GRACE_MS
+
+    /**
+     * Someone unlocked or is driving the car. End the session without sending anything: a stop
+     * would turn off the A/C and seats for whoever is in the car, and the car runs its own
+     * climate once it's started. Commands not sent yet are dropped; the charge limit is still put back.
+     */
+    private suspend fun endInUse(p: Profile) {
+        Log.i(TAG, "Car is in use: ending ${p.name} without sending more")
+        profiles.clearActive()
+        ClimateSession.cancelAlarms(context)
+        ClimateSession.showInUse(context, p)
+        queue.dropCommands()
+        queue.enqueueRestore()
+    }
+
     /** New car data: refresh the notification, and clean up if an alarm was missed. */
     suspend fun reconcile(state: VehicleState) = lock.withLock {
         val a = profiles.activeNow() ?: return@withLock
         val p = profiles.get(a.id) ?: return@withLock
+        if (inUse(a, state)) return@withLock endInUse(p)
         val now = System.currentTimeMillis()
         if (now > a.sessionEndsAt + 5 * 60_000L && state.remoteClimateStatus == 0) {
             finish(p)

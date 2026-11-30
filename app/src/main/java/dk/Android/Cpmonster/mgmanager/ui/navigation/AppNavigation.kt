@@ -32,7 +32,10 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import dk.Android.Cpmonster.mgmanager.BuildConfig
 import dk.Android.Cpmonster.mgmanager.MGApp
+import dk.Android.Cpmonster.mgmanager.ui.whatsnew.WhatsNew
+import dk.Android.Cpmonster.mgmanager.ui.whatsnew.WhatsNewDialog
 import dk.Android.Cpmonster.mgmanager.data.auth.AuthState
 import dk.Android.Cpmonster.mgmanager.navigation.Screen
 import dk.Android.Cpmonster.mgmanager.saic.SaicRegion
@@ -137,6 +140,18 @@ private fun MainNav(viewModel: SettingsViewModel, auth: AuthState, modifier: Mod
             },
             dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text("Cancel") } },
         )
+    }
+
+    // "What's new" once after each update. Saveable, so it survives a rotation.
+    var whatsNewChecked by rememberSaveable { mutableStateOf(false) }
+    var showWhatsNew by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (whatsNewChecked) return@LaunchedEffect
+        showWhatsNew = WhatsNew.takeIfNew(context, container.settings) != null
+        whatsNewChecked = true
+    }
+    if (showWhatsNew) {
+        WhatsNew.parse(BuildConfig.WHATS_NEW)?.let { WhatsNewDialog(it, onClose = { showWhatsNew = false }) }
     }
 
     pendingServer?.let { target ->

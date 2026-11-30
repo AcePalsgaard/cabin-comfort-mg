@@ -63,9 +63,29 @@ data class VehicleState(
     val interiorTemp: Int? = null,
     val batterySoc: Double? = null,
     val remoteClimateStatus: Int? = null,
+    /** basicVehicleStatus: lockStatus 1 = locked, 0 = unlocked. Null = the car didn't say. */
+    val lockStatus: Int? = null,
+    /** basicVehicleStatus: engineStatus 1 = running (EV: ready to drive). */
+    val engineStatus: Int? = null,
+    /** basicVehicleStatus: handBrake 1 = on. */
+    val handBrake: Int? = null,
     val updatedAt: Long? = null,
 ) {
     val features get() = CarFeatures(
         series, SeatHeating.from(seatHeating), Support.from(steeringWheelHeat),
     )
+
+    /** Someone is using the car: see [CarUse.inUse]. */
+    val carInUse get() = CarUse.inUse(lockStatus, engineStatus, handBrake)
+}
+
+object CarUse {
+    /**
+     * The car is being used, so a climate session should stop sending to it. Remote A/C only
+     * starts on a locked car, so unlocked means someone opened it. Driving off may lock the
+     * doors again, so a running car with the hand brake off counts too. A running car that is
+     * locked and parked does not: that may be our own remote A/C. Unknown values never count.
+     */
+    fun inUse(lockStatus: Int?, engineStatus: Int?, handBrake: Int?): Boolean =
+        lockStatus == 0 || (engineStatus == 1 && handBrake == 0)
 }

@@ -83,7 +83,7 @@ interface VehicleDao {
     suspend fun clear()
 }
 
-@Database(entities = [Profile::class, ApiJob::class, VehicleState::class], version = 7, exportSchema = false)
+@Database(entities = [Profile::class, ApiJob::class, VehicleState::class], version = 8, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun profiles(): ProfileDao
     abstract fun jobs(): JobDao
@@ -128,9 +128,17 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE vehicle_state ADD COLUMN lockStatus INTEGER")
+                db.execSQL("ALTER TABLE vehicle_state ADD COLUMN engineStatus INTEGER")
+                db.execSQL("ALTER TABLE vehicle_state ADD COLUMN handBrake INTEGER")
+            }
+        }
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "mgmanager.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
     }

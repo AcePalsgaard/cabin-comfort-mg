@@ -10,6 +10,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -36,6 +39,10 @@ object ClimateSession {
     const val ACTION_PROMPT = "dk.Android.Cpmonster.mgmanager.PROMPT"
     const val ACTION_CONTINUE = "dk.Android.Cpmonster.mgmanager.CONTINUE"
     const val ACTION_STOP = "dk.Android.Cpmonster.mgmanager.STOP"
+    const val ACTION_CHECK = "dk.Android.Cpmonster.mgmanager.CHECK"
+
+    /** During each run, look at the car's status at these points (ms after the run started). */
+    private val CHECK_AT = listOf(4 * 60_000L, ActiveProfile.RUN_MS - 2 * 60_000L)
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -61,11 +68,19 @@ object ClimateSession {
             val promptAt = a.runEndsAt - PROMPT_BEFORE_MS
             if (promptAt > System.currentTimeMillis()) set(context, promptAt, ACTION_PROMPT)
         }
+        scheduleCheck(context, a)
+    }
+
+    /** Next status check in this run, if any is left. */
+    fun scheduleCheck(context: Context, a: ActiveProfile) {
+        val now = System.currentTimeMillis()
+        val next = CHECK_AT.map { a.runStartedAt + it }.firstOrNull { it > now + 10_000L }
+        if (next != null) set(context, next, ACTION_CHECK)
     }
 
     fun cancelAlarms(context: Context) {
         val am = context.getSystemService(AlarmManager::class.java)
-        listOf(ACTION_RUN_END, ACTION_PROMPT).forEach { am.cancel(pending(context, it)) }
+        listOf(ACTION_RUN_END, ACTION_PROMPT, ACTION_CHECK).forEach { am.cancel(pending(context, it)) }
     }
 
     private fun set(context: Context, at: Long, action: String) {
@@ -147,6 +162,15 @@ object ClimateSession {
         notify(context, ID_ACTIVE, n)
     }
 
+    /** The car is in use: remove the notification and just say so briefly. */
+    fun showInUse(context: Context, profile: Profile) {
+        clearAll(context)
+        val app = context.applicationContext
+        Handler(Looper.getMainLooper()).post {
+            Toast.makeText(app, "${profile.name} stopped: the car is in use", Toast.LENGTH_LONG).show()
+        }
+    }
+
     fun clearPrompt(context: Context) = NotificationManagerCompat.from(context).cancel(ID_PROMPT)
 
     fun clearAll(context: Context) {
@@ -178,6 +202,7 @@ class ClimateReceiver : BroadcastReceiver() {
                 when (intent.action) {
                     ClimateSession.ACTION_RUN_END -> c.controller.onRunEnd()
                     ClimateSession.ACTION_PROMPT -> c.controller.onPrompt()
+                    ClimateSession.ACTION_CHECK -> c.controller.onCheck()
                     ClimateSession.ACTION_CONTINUE -> c.controller.continueOneMore()
                     ClimateSession.ACTION_STOP -> c.controller.deactivate()
                 }

@@ -173,6 +173,9 @@ data class VehicleStatus(
     val exteriorTemp: Int?,
     val interiorTemp: Int?,
     val remoteClimateStatus: Int?,
+    val lockStatus: Int? = null,
+    val engineStatus: Int? = null,
+    val handBrake: Int? = null,
 )
 
 /** From vehicle/charging/mgmtData. [targetCode] is the car's charge-limit code (see [TargetSoc]). */

@@ -1,3 +1,3 @@
-Nyt i 1.7:
-• Viser, om bilen er låst
-• Knappen "Send log" under Om, så vi kan hjælpe med fejl
+Nyt i 1.8:
+• Tryk på batteriet for at sætte ladegrænsen
+• Viser ladegrænsen ved batteriniveauet

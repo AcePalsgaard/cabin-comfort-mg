@@ -32,7 +32,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // The "What's new" popup after an update shows the Play release notes, so they're written once.
-        val whatsNew = file("src/main/play/release-notes/en-GB/internal.txt").readText(Charsets.UTF_8).trim()
+        val whatsNew = file("src/main/play/release-notes/en-GB/beta.txt").readText(Charsets.UTF_8).trim()
         buildConfigField("String", "WHATS_NEW", "\"" + whatsNew.replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", "").replace("\n", "\\n") + "\"")
     }
 
@@ -92,10 +92,8 @@ val playCredentials: String = System.getenv("PLAY_CREDENTIALS")
 play {
     serviceAccountCredentials.set(file(playCredentials))
     defaultToAppBundles.set(true)
-    // publishReleaseBundle -> internal testing; promoteReleaseArtifact -> copies that release to open testing (beta). Closed testing is not used.
-    track.set("internal")
-    fromTrack.set("internal")
-    promoteTrack.set("beta")
+    // publishReleaseBundle -> open testing (beta). Internal and closed testing are not used.
+    track.set("beta")
 }
 
 dependencies {

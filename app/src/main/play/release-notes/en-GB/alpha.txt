@@ -1,6 +1,7 @@
-What's new in 1.6:
+What's new in 1.6.1:
+• Never sends anything to the car while it's unlocked or being driven
+• More stable in the background
 • Shows what's happening while the heating starts
 • Turns off seat and window heating when it's done
-• Stops by itself when you unlock or drive the car
 • Fewer failed starts and quicker updates
 • Steering wheel heating is greyed out on cars without it

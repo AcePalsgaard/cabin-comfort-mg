@@ -1,3 +1,3 @@
-What's new in 1.8:
+What's new in 1.8.1:
 • Tap the battery to set the charge limit
-• Shows the charge limit next to the battery level
+• Password managers can now save and fill your login

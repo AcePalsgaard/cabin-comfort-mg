@@ -1,0 +1,3 @@
+What's new in 1.7:
+• Shows if the car is locked
+• "Send log" button on the About screen, to help us fix problems

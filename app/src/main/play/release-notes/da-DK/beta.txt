@@ -1,0 +1,3 @@
+Nyt i 1.7:
+• Viser, om bilen er låst
+• Knappen "Send log" under Om, så vi kan hjælpe med fejl

@@ -7,7 +7,7 @@
 - **Contains ads:** No
 - **In-app purchases:** No
 - **Contact email:** cm@rhea.dk
-- **Privacy policy URL:** https://api.rhea.dk/privacy-policy_mgmanager
+- **Privacy policy URL:** https://web.rhea.dk/privacy-policy_mgmanager
 
 ---
 

@@ -25,7 +25,7 @@ Owner: Christian (Denmark). Use Danish date/time format (24h, day-month-year). K
 ## Legal / Play rules (decided — don't change without asking)
 - No MG logo anywhere and no MG/SAIC official images (trademark/copyright, Play impersonation policy). Use "for MG" wording.
 - Keep the "independent, not affiliated with MG Motor / SAIC Motor" disclaimer (About screen, Play listing).
-- Privacy policy: https://api.rhea.dk/privacy-policy_mgmanager
+- Privacy policy: https://web.rhea.dk/privacy-policy_mgmanager
 
 ## Build, test, release
 - Android Studio on Windows; emulator "Med API 36". Check UI changes on the emulator (adb screencap) before calling them done.

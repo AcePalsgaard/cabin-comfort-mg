@@ -22,6 +22,7 @@ import dk.Android.Cpmonster.mgmanager.saic.SaicCarBlockedException
 import dk.Android.Cpmonster.mgmanager.saic.SaicCommands
 import dk.Android.Cpmonster.mgmanager.saic.SaicIncompleteDataException
 import dk.Android.Cpmonster.mgmanager.saic.SaicNetworkException
+import dk.Android.Cpmonster.mgmanager.saic.TargetSoc
 import dk.Android.Cpmonster.mgmanager.work.QueueWorker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -46,7 +47,9 @@ enum class JobType(val maxAgeMs: Long, val maxAttempts: Int) {
     STEERING_WHEEL(20 * 60_000L, 4),
     REAR_WINDOW(20 * 60_000L, 4),
     /** Put back the charge limit / stop the charge [ChargeAssist] started for the A/C. */
-    CHARGE_RESTORE(6 * 60 * 60_000L, 6);
+    CHARGE_RESTORE(6 * 60 * 60_000L, 6),
+    /** The user picked a charge limit (payload "percent"). */
+    CHARGE_LIMIT(20 * 60_000L, 4);
 
     val isCommand get() = this != REFRESH_STATUS
 }
@@ -255,6 +258,7 @@ class CommandQueue(
         _lastDropped.value = when (type) {
             null, JobType.REFRESH_STATUS -> return
             JobType.CHARGE_RESTORE -> "Couldn't set the charge limit back – check it in the car"
+            JobType.CHARGE_LIMIT -> "Couldn't set the charge limit"
             else -> "Couldn't reach the car"
         }
     }
@@ -301,6 +305,7 @@ class CommandQueue(
             return
         }
         val vin = vehicle.ensureVin(api)
+        if (type == JobType.CHARGE_LIMIT) return setChargeLimit(api, vin, p.getInt("percent"))
         if (type != JobType.CHARGE_RESTORE) ensureCarNotInUse(api)
         val command = when (type) {
             JobType.CLIMATE -> if (p.optBoolean("stop")) SaicCommands.stopClimate()
@@ -313,7 +318,7 @@ class CommandQueue(
             JobType.STEERING_WHEEL -> SaicCommands.steeringWheel(p.getBoolean("on"))
             JobType.REAR_WINDOW -> SaicCommands.rearWindow(p.getBoolean("on"))
             JobType.CHARGE_RESTORE -> return chargeAssist.restore(api, vin)
-            JobType.REFRESH_STATUS -> error("unreachable")
+            JobType.REFRESH_STATUS, JobType.CHARGE_LIMIT -> error("unreachable")
         }
         if (type == JobType.CLIMATE && !p.optBoolean("stop")) {
             startClimate(api, vin, command, allowCharge = p.optBoolean("chargeAssist", true))
@@ -348,6 +353,14 @@ class CommandQueue(
         } finally {
             _climateStep.value = null
         }
+    }
+
+    /** Charging only, so it's fine while the car is in use. */
+    private suspend fun setChargeLimit(api: SaicApi, vin: String, percent: Int) {
+        api.setTargetSoc(vin, TargetSoc.codeFor(percent))
+        // The user's choice wins over what a climate session would put back.
+        chargeAssist.forgetOldTarget()
+        vehicle.current()?.let { vehicle.save(it.copy(chargeLimit = percent)) }
     }
 
     /** Drop every car command not sent yet (the charge limit restore stays). */

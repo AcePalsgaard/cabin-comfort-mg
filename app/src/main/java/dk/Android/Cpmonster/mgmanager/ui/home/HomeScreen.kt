@@ -48,6 +48,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.AirlineSeatReclineNormal
 import androidx.compose.material.icons.rounded.AlarmOn
@@ -62,12 +63,14 @@ import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.TireRepair
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Window
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -102,6 +105,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -226,6 +230,12 @@ class HomeViewModel(private val c: AppContainer) : ViewModel() {
 
     fun refresh() = viewModelScope.launch { c.queue.enqueue(JobType.REFRESH_STATUS) }
 
+    /** Shown straight away; the queue sends it to the car. */
+    fun setChargeLimit(percent: Int) = viewModelScope.launch {
+        c.vehicle.current()?.let { c.vehicle.save(it.copy(chargeLimit = percent)) }
+        c.queue.enqueue(JobType.CHARGE_LIMIT, org.json.JSONObject().put("percent", percent))
+    }
+
     /**
      * How MG's servers are doing, for the status ring. Null in demo mode (nothing is sent).
      * Read here rather than passed in: NavDisplay keeps a screen's content per key, so
@@ -312,6 +322,7 @@ fun HomeScreen(
                 server = server,
                 waitingJobs = ui.waitingJobs,
                 onRefresh = { viewModel.refresh() },
+                onChargeLimit = { viewModel.setChargeLimit(it) },
             )
         }
         val profilesPart: @Composable ColumnScope.() -> Unit = {
@@ -521,7 +532,10 @@ private fun HeroCard(
     server: ServerSnapshot?,
     waitingJobs: Set<JobType> = emptySet(),
     onRefresh: () -> Unit,
+    onChargeLimit: (Int) -> Unit = {},
 ) {
+    var pickLimit by remember { mutableStateOf(false) }
+    if (pickLimit) ChargeLimitDialog(v?.chargeLimit, onPick = { pickLimit = false; onChargeLimit(it) }, onDismiss = { pickLimit = false })
     val tint by animateColorAsState(accent, label = "hero")
     val base = MaterialTheme.colorScheme.surfaceContainerHigh
     Box(
@@ -633,7 +647,12 @@ private fun HeroCard(
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatPill(Icons.Rounded.Thermostat, "Inside", v?.interiorTemp?.let { "$it°" }, null, Modifier.weight(1f))
-                StatPill(Icons.Rounded.BatteryStd, "Battery", v?.batterySoc?.let { "${it.toInt()}%" }, v?.batterySoc, Modifier.weight(1f))
+                StatPill(
+                    Icons.Rounded.BatteryStd, "Battery", v?.batterySoc?.let { "${it.toInt()}%" }, v?.batterySoc,
+                    Modifier.weight(1f), suffix = v?.chargeLimit?.let { "/$it%" },
+                    // Demo or a real car with a known VIN; the limit is set through the queue.
+                    onClick = if (v?.vin != null) ({ pickLimit = true }) else null,
+                )
             }
 
             if (displayProfile != null) {
@@ -672,8 +691,18 @@ private fun HeroCard(
 }
 
 @Composable
-private fun StatPill(icon: ImageVector, label: String, value: String?, soc: Double?, modifier: Modifier = Modifier) {
+private fun StatPill(
+    icon: ImageVector,
+    label: String,
+    value: String?,
+    soc: Double?,
+    modifier: Modifier = Modifier,
+    suffix: String? = null,
+    onClick: (() -> Unit)? = null,
+) {
     Surface(
+        onClick = onClick ?: {},
+        enabled = onClick != null,
         modifier = modifier,
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
@@ -685,12 +714,55 @@ private fun StatPill(icon: ImageVector, label: String, value: String?, soc: Doub
                 Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(4.dp))
-            Text(value ?: "–", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(value ?: "–", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                if (value != null && suffix != null) {
+                    Text(
+                        suffix,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 2.dp, bottom = 2.dp),
+                    )
+                }
+            }
             if (soc != null) {
                 Spacer(Modifier.height(6.dp))
                 BatteryBar(soc)
             } else {
                 Spacer(Modifier.height(10.dp))
+            }
+        }
+    }
+}
+
+/** Charge limits offered on the front page. */
+internal val CHARGE_LIMITS = listOf(50, 80, 90, 100)
+
+/** Pick a charge limit: a tap sets it and closes; back, outside or the arrow just closes. */
+@Composable
+private fun ChargeLimitDialog(current: Int?, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Column(Modifier.padding(start = 8.dp, end = 20.dp, top = 8.dp, bottom = 20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    }
+                    Text("Charge limit", style = MaterialTheme.typography.titleLarge)
+                }
+                Column(
+                    Modifier.padding(start = 12.dp, top = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CHARGE_LIMITS.forEach { pct ->
+                        val label = "$pct%"
+                        if (pct == current) {
+                            Button(onClick = { onPick(pct) }, modifier = Modifier.fillMaxWidth()) { Text(label) }
+                        } else {
+                            OutlinedButton(onClick = { onPick(pct) }, modifier = Modifier.fillMaxWidth()) { Text(label) }
+                        }
+                    }
+                }
             }
         }
     }

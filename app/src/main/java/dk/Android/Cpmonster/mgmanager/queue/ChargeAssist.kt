@@ -117,6 +117,11 @@ class ChargeAssist(private val store: DataStore<Preferences>) {
         }
     }
 
+    /** The user set a charge limit themselves: don't put the old one back later. */
+    suspend fun forgetOldTarget() {
+        store.edit { it.remove(Keys.OLD_TARGET) }
+    }
+
     /** Forget what we changed (logout: it belongs to the old account's car). */
     suspend fun clear() {
         store.edit {

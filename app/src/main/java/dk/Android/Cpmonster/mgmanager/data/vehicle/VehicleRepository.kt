@@ -3,6 +3,7 @@ package dk.Android.Cpmonster.mgmanager.data.vehicle
 import dk.Android.Cpmonster.mgmanager.data.db.VehicleDao
 import dk.Android.Cpmonster.mgmanager.data.db.VehicleState
 import dk.Android.Cpmonster.mgmanager.saic.CarConfig
+import dk.Android.Cpmonster.mgmanager.saic.ChargeState
 import dk.Android.Cpmonster.mgmanager.saic.SaicApi
 import dk.Android.Cpmonster.mgmanager.saic.SaicApiException
 import dk.Android.Cpmonster.mgmanager.saic.SaicAuthException
@@ -57,7 +58,7 @@ class VehicleRepository(private val dao: VehicleDao, val memory: CarMemory) {
         // Battery and status each wake the car and wait for it: ask both at once (was one after the
         // other, ~15-25 s on a real MG4). supervisorScope: one failing doesn't cancel the other.
         return supervisorScope {
-            val socCall = async { api.batterySoc(vin) }
+            val socCall = async { api.chargeState(vin) }
             try {
                 finishRefresh(api, vin, st) { socCall.await() }
             } catch (e: Throwable) {
@@ -67,7 +68,7 @@ class VehicleRepository(private val dao: VehicleDao, val memory: CarMemory) {
         }
     }
 
-    private suspend fun finishRefresh(api: SaicApi, vin: String, start: VehicleState, soc: suspend () -> Double?): VehicleState {
+    private suspend fun finishRefresh(api: SaicApi, vin: String, start: VehicleState, charge: suspend () -> ChargeState): VehicleState {
         var st = start
         // Cached status first – it doesn't wake the car.
         var status = try {
@@ -100,8 +101,9 @@ class VehicleRepository(private val dao: VehicleDao, val memory: CarMemory) {
         )
         dao.upsert(st)
         // A failure here makes the queue retry the whole refresh, until we have a battery level.
-        val soc = soc()
-        st = st.copy(batterySoc = soc ?: st.batterySoc)
+        val charge = charge()
+        val soc = charge.soc
+        st = st.copy(batterySoc = soc ?: st.batterySoc, chargeLimit = charge.targetPercent ?: st.chargeLimit)
         dao.upsert(st)
 
         // Fresh values missing: retry (the queue limits how often).

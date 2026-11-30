@@ -62,6 +62,8 @@ data class VehicleState(
     val exteriorTemp: Int? = null,
     val interiorTemp: Int? = null,
     val batterySoc: Double? = null,
+    /** Charge limit in percent (40–100); null = the car didn't say. */
+    val chargeLimit: Int? = null,
     val remoteClimateStatus: Int? = null,
     /** basicVehicleStatus: lockStatus 1 = locked, 0 = unlocked. Null = the car didn't say. */
     val lockStatus: Int? = null,

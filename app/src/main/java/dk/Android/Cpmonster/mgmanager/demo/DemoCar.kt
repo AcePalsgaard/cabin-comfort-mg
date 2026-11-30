@@ -27,6 +27,10 @@ class DemoCar(private val vehicle: VehicleRepository) {
                 vehicle.save(st.copy(remoteClimateStatus = if (target == null) 0 else 2))
                 null
             }
+            JobType.CHARGE_LIMIT -> {
+                vehicle.save(current().copy(chargeLimit = p.getInt("percent")))
+                null
+            }
             else -> null // seats, steering wheel, rear window: nothing to show
         }
     }
@@ -48,7 +52,7 @@ class DemoCar(private val vehicle: VehicleRepository) {
         ).also { vehicle.save(it) }
     }
 
-    private suspend fun current(): VehicleState = vehicle.current()?.takeIf { it.vin == VIN }?.let { it.copy(lockStatus = it.lockStatus ?: 1) } ?: VehicleState(
+    private suspend fun current(): VehicleState = vehicle.current()?.takeIf { it.vin == VIN }?.let { it.copy(lockStatus = it.lockStatus ?: 1, chargeLimit = it.chargeLimit ?: 80) } ?: VehicleState(
         vin = VIN,
         model = "MG4 Electric (demo)",
         modelYear = "2024",
@@ -60,6 +64,7 @@ class DemoCar(private val vehicle: VehicleRepository) {
         batterySoc = 78.0,
         remoteClimateStatus = 0,
         lockStatus = 1,
+        chargeLimit = 80,
     )
 
     /** Inverse of CarFeatures.temperatureIdx for an MG4. */

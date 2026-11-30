@@ -7,6 +7,9 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.RadioButton
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -309,7 +312,10 @@ fun LoginScreen(viewModel: LoginViewModel, modifier: Modifier = Modifier) {
                     keyboardType = if (ui.isEmail) KeyboardType.Email else KeyboardType.Phone,
                     imeAction = ImeAction.Next,
                 ),
-                modifier = Modifier.fillMaxWidth(),
+                // Lets password managers (Google, Bitwarden, …) fill and save the login.
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentType = if (ui.isEmail) ContentType.Username + ContentType.EmailAddress else ContentType.Username + ContentType.PhoneNumber },
             )
 
             OutlinedSecureTextField(
@@ -325,7 +331,9 @@ fun LoginScreen(viewModel: LoginViewModel, modifier: Modifier = Modifier) {
                     }
                 },
                 onKeyboardAction = { viewModel.login() },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentType = ContentType.Password },
             )
 
             ui.error?.let {

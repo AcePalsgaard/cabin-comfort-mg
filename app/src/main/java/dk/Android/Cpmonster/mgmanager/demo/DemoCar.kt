@@ -48,7 +48,7 @@ class DemoCar(private val vehicle: VehicleRepository) {
         ).also { vehicle.save(it) }
     }
 
-    private suspend fun current(): VehicleState = vehicle.current()?.takeIf { it.vin == VIN } ?: VehicleState(
+    private suspend fun current(): VehicleState = vehicle.current()?.takeIf { it.vin == VIN }?.let { it.copy(lockStatus = it.lockStatus ?: 1) } ?: VehicleState(
         vin = VIN,
         model = "MG4 Electric (demo)",
         modelYear = "2024",
@@ -59,6 +59,7 @@ class DemoCar(private val vehicle: VehicleRepository) {
         interiorTemp = OUTSIDE + 2,
         batterySoc = 78.0,
         remoteClimateStatus = 0,
+        lockStatus = 1,
     )
 
     /** Inverse of CarFeatures.temperatureIdx for an MG4. */

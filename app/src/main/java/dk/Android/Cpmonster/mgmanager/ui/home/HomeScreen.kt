@@ -55,6 +55,8 @@ import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.EvStation
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.TireRepair
@@ -65,7 +67,6 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -87,7 +88,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -559,11 +559,14 @@ private fun HeroCard(
         }
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Rounded.DirectionsCar, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
+                Box {
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Rounded.DirectionsCar, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
+                    }
+                    v?.lockStatus?.let { LockBadge(locked = it == 1, modifier = Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 4.dp)) }
                 }
                 Spacer(Modifier.width(12.dp))
                 val shown = rememberShownServerState(server, syncing)
@@ -630,7 +633,7 @@ private fun HeroCard(
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatPill(Icons.Rounded.Thermostat, "Inside", v?.interiorTemp?.let { "$it°" }, null, Modifier.weight(1f))
-                StatPill(Icons.Rounded.BatteryStd, "Battery", v?.batterySoc?.let { "${it.toInt()}%" }, v?.batterySoc?.let { it.toFloat() / 100f }, Modifier.weight(1f))
+                StatPill(Icons.Rounded.BatteryStd, "Battery", v?.batterySoc?.let { "${it.toInt()}%" }, v?.batterySoc, Modifier.weight(1f))
             }
 
             if (displayProfile != null) {
@@ -669,7 +672,7 @@ private fun HeroCard(
 }
 
 @Composable
-private fun StatPill(icon: ImageVector, label: String, value: String?, progress: Float?, modifier: Modifier = Modifier) {
+private fun StatPill(icon: ImageVector, label: String, value: String?, soc: Double?, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(18.dp),
@@ -683,22 +686,46 @@ private fun StatPill(icon: ImageVector, label: String, value: String?, progress:
             }
             Spacer(Modifier.height(4.dp))
             Text(value ?: "–", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            if (progress != null) {
+            if (soc != null) {
                 Spacer(Modifier.height(6.dp))
-                val p by animateFloatAsState(progress.coerceIn(0f, 1f), label = "soc")
-                LinearProgressIndicator(
-                    progress = { p },
-                    modifier = Modifier.fillMaxWidth().height(4.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-                    strokeCap = StrokeCap.Round,
-                    gapSize = 0.dp,
-                    drawStopIndicator = {},
-                )
+                BatteryBar(soc)
             } else {
                 Spacer(Modifier.height(10.dp))
             }
         }
+    }
+}
+
+/** Ten-step battery bar; red below 10 %. */
+@Composable
+private fun BatteryBar(soc: Double) {
+    val lit = batterySegments(soc)
+    val on = if (soc < 10) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    val off = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    Row(Modifier.fillMaxWidth().height(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        repeat(10) { i ->
+            Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(if (i < lit) on else off))
+        }
+    }
+}
+
+/** Lit segments out of 10: rounded up, so any charge shows at least one. */
+internal fun batterySegments(soc: Double): Int = if (soc <= 0) 0 else kotlin.math.ceil(soc.coerceAtMost(100.0) / 10).toInt()
+
+/** Small padlock on the car icon. Unlocked is shown in the warning colour. */
+@Composable
+private fun LockBadge(locked: Boolean, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    Box(
+        modifier.size(18.dp).clip(CircleShape).background(if (locked) cs.surface else cs.error),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            if (locked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+            contentDescription = if (locked) "Doors locked" else "Doors unlocked",
+            tint = if (locked) cs.onSurfaceVariant else cs.onError,
+            modifier = Modifier.size(12.dp),
+        )
     }
 }
 

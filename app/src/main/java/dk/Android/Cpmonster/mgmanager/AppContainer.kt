@@ -82,6 +82,11 @@ class AppContainer(private val context: Context) {
     fun onAppStart() {
         ClimateSession.createChannels(context)
         scope.launch {
+            // Known from the last run: keep them out of the log before any API call.
+            dk.Android.Cpmonster.mgmanager.diag.LogScrubber.addSecret(auth.state.first().username)
+            vehicle.current()?.vin?.let {
+                dk.Android.Cpmonster.mgmanager.diag.LogScrubber.addSecret(it, dk.Android.Cpmonster.mgmanager.saic.SaicCrypto.sha256Hex(it))
+            }
             profiles.seedDefaults()
             controller.resume()
             // Alarms are lost on reboot and app updates.

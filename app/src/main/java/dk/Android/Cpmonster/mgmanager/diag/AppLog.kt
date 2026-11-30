@@ -12,6 +12,7 @@ import java.util.concurrent.Executors
 /**
  * Logcat plus a small file the user can send us ("Send log"). Same calls as android.util.Log.
  * Never log passwords, tokens, VINs or usernames: the file leaves the phone.
+ * Everything also goes through [LogScrubber] as a safety net.
  * Two files of at most [MAX_BYTES] each (app.log and app.log.1), in no-backup storage.
  */
 object AppLog {
@@ -28,9 +29,25 @@ object AppLog {
     /** Current and previous log file, oldest first. */
     fun files(): List<File> = dir?.let { d -> listOf(File(d, "app.log.1"), File(d, "app.log")).filter { it.exists() } }.orEmpty()
 
-    fun i(tag: String, msg: String): Int { logcat { android.util.Log.i(tag, msg) }; write("I", tag, msg, null); return 0 }
-    fun w(tag: String, msg: String, t: Throwable? = null): Int { logcat { android.util.Log.w(tag, msg, t) }; write("W", tag, msg, t); return 0 }
-    fun e(tag: String, msg: String, t: Throwable? = null): Int { logcat { android.util.Log.e(tag, msg, t) }; write("E", tag, msg, t); return 0 }
+    fun i(tag: String, msg: String): Int = log("I", tag, msg, null)
+    fun w(tag: String, msg: String, t: Throwable? = null): Int = log("W", tag, msg, t)
+    fun e(tag: String, msg: String, t: Throwable? = null): Int = log("E", tag, msg, t)
+
+    /** Logcat and file both get the scrubbed text; stack traces too, as exception messages can quote MG. */
+    private fun log(level: String, tag: String, msg: String, t: Throwable?): Int {
+        val text = LogScrubber.scrub(msg)
+        val trace = t?.let { LogScrubber.scrub(stackTrace(it)) }
+        val full = if (trace != null) "$text\n$trace" else text
+        logcat {
+            when (level) {
+                "E" -> android.util.Log.e(tag, full)
+                "W" -> android.util.Log.w(tag, full)
+                else -> android.util.Log.i(tag, full)
+            }
+        }
+        write(level, tag, full)
+        return 0
+    }
 
     /** Waits until everything logged so far is on disk. */
     fun flush() {
@@ -40,7 +57,7 @@ object AppLog {
     // Plain JVM unit tests have no android.util.Log.
     private inline fun logcat(f: () -> Unit) { runCatching(f) }
 
-    private fun write(level: String, tag: String, msg: String, t: Throwable?) {
+    private fun write(level: String, tag: String, msg: String) {
         val d = dir ?: return
         val now = Date()
         writer.execute {
@@ -53,7 +70,6 @@ object AppLog {
                 }
                 val line = StringBuilder()
                     .append(time.format(now)).append(' ').append(level).append(' ').append(tag).append(": ").append(msg)
-                if (t != null) line.append('\n').append(stackTrace(t))
                 file.appendText(line.append('\n').toString())
             }
         }

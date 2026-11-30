@@ -23,10 +23,15 @@ class SaicApi(
 ) {
     @Volatile
     var userToken: String = ""
+        set(value) {
+            field = value
+            dk.Android.Cpmonster.mgmanager.diag.LogScrubber.addSecret(value)
+        }
 
     // ---------- Public calls ----------
 
     suspend fun login(username: String, passwordSha1: String, isEmail: Boolean, countryCode: String?): LoginResult {
+        dk.Android.Cpmonster.mgmanager.diag.LogScrubber.addSecret(username, passwordSha1)
         val deviceId = "simulator" + "*".repeat(45) + (System.currentTimeMillis() / 1000) + "###com.saicmotor.europecar"
         val form = linkedMapOf(
             "grant_type" to "password",
@@ -83,6 +88,7 @@ class SaicApi(
         return (0 until arr.length()).mapNotNull { i ->
             val o = arr.optJSONObject(i) ?: return@mapNotNull null
             val vin = o.optString("vin").ifBlank { return@mapNotNull null }
+            dk.Android.Cpmonster.mgmanager.diag.LogScrubber.addSecret(vin, SaicCrypto.sha256Hex(vin))
             val config = CarConfig.parse(o.optJSONArray("vehicleModelConfiguration"))
             if (!configLogged) {
                 configLogged = true

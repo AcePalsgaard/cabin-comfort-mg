@@ -275,6 +275,10 @@ class SaicApi(
             val offline = isPhoneOffline(e)
             ServerStatus.end(probe, ok = false, offline = offline)
             throw SaicNetworkException("Network error: ${e.message}", e, phoneOffline = offline)
+        } catch (e: Throwable) {
+            // Never leave the probe open: the status ring would show MG as down until restart.
+            ServerStatus.end(probe, ok = false)
+            throw e
         }
         val envelope = try {
             parse(response)

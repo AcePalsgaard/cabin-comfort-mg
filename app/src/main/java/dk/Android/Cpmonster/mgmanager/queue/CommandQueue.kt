@@ -63,8 +63,8 @@ class CommandQueue(
     private val vehicle: VehicleRepository,
     private val scope: CoroutineScope,
     private val afterRefresh: suspend (VehicleState) -> Unit,
-    /** The car blocks remote commands: end the running session so it doesn't send more. */
-    private val onCarBlocked: suspend () -> Unit,
+    /** The car blocks remote commands or is in use: end the running session quietly so it doesn't send more. */
+    private val endSessionQuietly: suspend () -> Unit,
     private val demo: dk.Android.Cpmonster.mgmanager.demo.DemoCar,
     private val chargeAssist: ChargeAssist,
 ) {
@@ -143,8 +143,18 @@ class CommandQueue(
                     // Nothing was sent: wait for the next allowed login without using up an attempt.
                     Log.w(TAG, "${job.type} waiting for login: ${e.message}")
                     dao.reschedule(job.id, job.attempts, e.retryAt, e.message)
+                } catch (e: CarInUseException) {
+                    // Someone is in the car: never send it anything. Drop every waiting command quietly.
+                    Log.i(TAG, "Car is in use, dropping all commands")
+                    dropCommands()
+                    dao.delete(job.id)
+                    _lastDropped.value = "Not sent: the car is in use"
+                    // Nothing was sent, so the session mustn't look like it's running.
+                    // Off the queue's lock, like carBlocked.
+                    scope.launch { runCatching { endSessionQuietly() } }
                 } catch (e: SaicCarBlockedException) {
-                    if (type.isCommand) carBlocked(e) else retryLater(job, type, e, immediate = false)
+                    // The charge restore isn't dropped with the rest: retried until it gets through or expires.
+                    if (type.isCommand && type != JobType.CHARGE_RESTORE) carBlocked(e) else retryLater(job, type, e, immediate = false)
                 } catch (e: SaicAuthException) {
                     auth.invalidateToken()
                     retryLater(job, type, e, immediate = true)
@@ -233,9 +243,9 @@ class CommandQueue(
     /** The car refuses remote commands for now: drop every waiting command and tell the user what to do. */
     private suspend fun carBlocked(e: SaicCarBlockedException) {
         Log.w(TAG, "Car blocks remote commands, dropping all commands: ${e.message}")
-        JobType.entries.filter { it.isCommand }.forEach { dao.deleteByKey(it.name) }
+        dropCommands()
         // Off the queue's lock: the controller may enqueue a status refresh.
-        scope.launch { runCatching { onCarBlocked() } }
+        scope.launch { runCatching { endSessionQuietly() } }
         _lastDropped.value = carBlockedNotice(e.message)
     }
 
@@ -268,6 +278,17 @@ class CommandQueue(
         )
     }
 
+    /**
+     * Last line of defence: no command reaches a car someone is using (unlocked, or driving).
+     * The saved status may be old (the car was parked and locked since), so look again before refusing.
+     */
+    private suspend fun ensureCarNotInUse(api: SaicApi) {
+        if (vehicle.current()?.carInUse != true) return
+        val fresh = vehicle.refresh(api)
+        afterRefresh(fresh)
+        if (fresh.carInUse) throw CarInUseException()
+    }
+
     private suspend fun execute(type: JobType, p: JSONObject) {
         if (auth.isDemo()) {
             // Guest mode: the pretend car answers, nothing leaves the phone.
@@ -280,6 +301,7 @@ class CommandQueue(
             return
         }
         val vin = vehicle.ensureVin(api)
+        if (type != JobType.CHARGE_RESTORE) ensureCarNotInUse(api)
         val command = when (type) {
             JobType.CLIMATE -> if (p.optBoolean("stop")) SaicCommands.stopClimate()
             else SaicCommands.climate(
@@ -328,12 +350,12 @@ class CommandQueue(
         }
     }
 
-    /** Queue putting the car's charging back as it was (no-op if nothing was changed). */
     /** Drop every car command not sent yet (the charge limit restore stays). */
     suspend fun dropCommands() {
         JobType.entries.filter { it.isCommand && it != JobType.CHARGE_RESTORE }.forEach { dao.deleteByKey(it.name) }
     }
 
+    /** Queue putting the car's charging back as it was (no-op if nothing was changed). */
     suspend fun enqueueRestore() {
         if (!chargeAssist.hasChanges()) return
         val now = System.currentTimeMillis()
@@ -377,3 +399,6 @@ class CommandQueue(
         private const val OFFLINE_RETRY_MS = 30_000L
     }
 }
+
+/** The car is being used (see [dk.Android.Cpmonster.mgmanager.data.db.CarUse]): commands are not sent. */
+class CarInUseException : Exception("The car is in use")

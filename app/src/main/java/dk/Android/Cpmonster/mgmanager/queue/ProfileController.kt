@@ -30,6 +30,8 @@ class ProfileController(
          * The A/C only starts on a locked car, so an "unlocked" this early is old news.
          */
         const val IN_USE_GRACE_MS = 3 * 60_000L
+        /** A session this long past its end missed its alarm: look at the car before sending anything. */
+        const val LATE_END_MS = 5 * 60_000L
     }
 
     suspend fun activate(profile: Profile) = lock.withLock {
@@ -69,7 +71,18 @@ class ProfileController(
      */
     suspend fun resume() = lock.withLock {
         val a = profiles.activeNow() ?: return@withLock
-        if (System.currentTimeMillis() >= a.runEndsAt) runEnded() else sessionChanged()
+        val now = System.currentTimeMillis()
+        when {
+            // Long over (phone off, app killed): someone may be driving by now. Ask the car
+            // first; [reconcile] then ends the session quietly or turns things off.
+            now > a.sessionEndsAt + LATE_END_MS -> {
+                ClimateSession.cancelAlarms(context)
+                ClimateSession.clearAll(context)
+                queue.enqueue(JobType.REFRESH_STATUS)
+            }
+            now >= a.runEndsAt -> runEnded()
+            else -> sessionChanged()
+        }
     }
 
     /** Alarm: the current run is over – start the next one or finish. */
@@ -120,6 +133,8 @@ class ProfileController(
         profiles.clearActive()
         ClimateSession.cancelAlarms(context)
         ClimateSession.clearAll(context)
+        // Charging is a separate service: put back what ChargeAssist changed (retried if refused).
+        queue.enqueueRestore()
     }
 
     /** "Continue" from the prompt: one more run after the current one. */
@@ -208,7 +223,7 @@ class ProfileController(
         val p = profiles.get(a.id) ?: return@withLock
         if (inUse(a, state)) return@withLock endInUse(p)
         val now = System.currentTimeMillis()
-        if (now > a.sessionEndsAt + 5 * 60_000L && state.remoteClimateStatus == 0) {
+        if (now > a.sessionEndsAt + LATE_END_MS && state.remoteClimateStatus == 0) {
             finish(p)
             return@withLock
         }

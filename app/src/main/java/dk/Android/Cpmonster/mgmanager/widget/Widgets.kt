@@ -11,6 +11,7 @@ import android.widget.RemoteViews
 import dk.Android.Cpmonster.mgmanager.AppContainer
 import dk.Android.Cpmonster.mgmanager.MGApp
 import dk.Android.Cpmonster.mgmanager.R
+import dk.Android.Cpmonster.mgmanager.openAppIntent
 import dk.Android.Cpmonster.mgmanager.data.db.Profile
 import dk.Android.Cpmonster.mgmanager.data.db.ProfileKind
 import dk.Android.Cpmonster.mgmanager.data.profile.ProfileSuggester
@@ -20,6 +21,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Home screen widgets. Both show which profile (if any) is running.
@@ -54,16 +57,19 @@ object Widgets {
         return if (ProfileSuggester.kindFor(t) == ProfileKind.COLD) s.cold else s.warm
     }
 
-    suspend fun handle(c: AppContainer, intent: Intent) {
+    /** One tap at a time: a quick double tap must not start the same profile twice. */
+    private val tapLock = Mutex()
+
+    suspend fun handle(c: AppContainer, intent: Intent): Unit = tapLock.withLock {
         val s = snapshots(c).first()
-        if (!s.loggedIn) return
+        if (!s.loggedIn) return@withLock
         when (intent.action) {
             ACTION_AUTO -> when {
                 s.activeId != null -> c.controller.deactivate()
                 else -> autoPick(s)?.let { c.controller.activate(it) } ?: c.queue.enqueue(JobType.REFRESH_STATUS)
             }
             ACTION_TOGGLE -> {
-                val p = s.profiles.firstOrNull { it.id == intent.getLongExtra(EXTRA_PROFILE, -1) } ?: return
+                val p = s.profiles.firstOrNull { it.id == intent.getLongExtra(EXTRA_PROFILE, -1) } ?: return@withLock
                 if (s.activeId == p.id) c.controller.deactivate() else c.controller.activate(p)
             }
         }
@@ -92,7 +98,7 @@ object Widgets {
         when {
             !s.loggedIn -> {
                 paint(ctx, v, AUTO, on = false, kind = null, title = "Auto", sub = "Sign in")
-                v.setOnClickPendingIntent(AUTO.root, openApp(ctx))
+                v.setOnClickPendingIntent(AUTO.root, openAppIntent(ctx))
             }
             active != null -> {
                 paint(ctx, v, AUTO, on = true, kind = active.kind, title = active.name, sub = "On · tap to stop")
@@ -127,7 +133,7 @@ object Widgets {
             paint(ctx, v, b, on, p.kind, p.name, sub)
             v.setOnClickPendingIntent(
                 b.root,
-                if (s.loggedIn) broadcast(ctx, ProfilesWidget::class.java, ACTION_TOGGLE, p.id) else openApp(ctx),
+                if (s.loggedIn) broadcast(ctx, ProfilesWidget::class.java, ACTION_TOGGLE, p.id) else openAppIntent(ctx),
             )
         }
         return v
@@ -166,11 +172,6 @@ object Widgets {
             Intent(ctx, cls).setAction(action).putExtra(EXTRA_PROFILE, id),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-
-    private fun openApp(ctx: Context): PendingIntent? =
-        ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.let {
-            PendingIntent.getActivity(ctx, 0, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        }
 }
 
 /** Shared receiver logic: redraw on update, run taps in the background. */

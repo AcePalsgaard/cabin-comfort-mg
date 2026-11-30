@@ -18,6 +18,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import dk.Android.Cpmonster.mgmanager.MGApp
 import dk.Android.Cpmonster.mgmanager.R
+import dk.Android.Cpmonster.mgmanager.openAppIntent
 import dk.Android.Cpmonster.mgmanager.data.db.Profile
 import dk.Android.Cpmonster.mgmanager.data.db.ProfileKind
 import dk.Android.Cpmonster.mgmanager.data.profile.ActiveProfile
@@ -126,7 +127,7 @@ object ClimateSession {
             .setUsesChronometer(true)
             .setChronometerCountDown(true)
             .setProgress(total.toInt(), elapsed.coerceIn(0, total).toInt(), false)
-            .setContentIntent(openApp(context))
+            .setContentIntent(openAppIntent(context))
             .addAction(0, "Stop", pending(context, ACTION_STOP))
             .apply { if (a.isLastRun) addAction(0, "+1 run", pending(context, ACTION_CONTINUE)) }
             .build()
@@ -142,7 +143,7 @@ object ClimateSession {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setTimeoutAfter(PROMPT_BEFORE_MS + 30_000L)
-            .setContentIntent(openApp(context))
+            .setContentIntent(openAppIntent(context))
             .addAction(0, "Continue", pending(context, ACTION_CONTINUE))
             .addAction(0, "Stop", pending(context, ACTION_STOP))
             .build()
@@ -157,7 +158,7 @@ object ClimateSession {
             .setContentText("The car has stopped the A/C")
             .setAutoCancel(true)
             .setTimeoutAfter(30 * 60_000L)
-            .setContentIntent(openApp(context))
+            .setContentIntent(openAppIntent(context))
             .build()
         notify(context, ID_ACTIVE, n)
     }
@@ -185,11 +186,6 @@ object ClimateSession {
         ) return
         NotificationManagerCompat.from(context).notify(id, n)
     }
-
-    private fun openApp(context: Context): PendingIntent? =
-        context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
-            PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        }
 }
 
 /** Alarm and notification-button entry point. */

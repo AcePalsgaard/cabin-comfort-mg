@@ -117,6 +117,14 @@ class ChargeAssist(private val store: DataStore<Preferences>) {
         }
     }
 
+    /** Forget what we changed (logout: it belongs to the old account's car). */
+    suspend fun clear() {
+        store.edit {
+            it.remove(Keys.STARTED)
+            it.remove(Keys.OLD_TARGET)
+        }
+    }
+
     companion object {
         private const val TAG = "ChargeAssist"
         private const val RECHECK_GAP_MS = 20 * 60_000L

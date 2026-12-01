@@ -1,7 +1,5 @@
-Nyt i 1.6.1:
-• Sender aldrig noget til bilen, mens den er låst op eller kører
-• Mere stabil i baggrunden
-• Viser, hvad der sker, mens varmen starter
-• Slukker sæde- og rudevarme, når den er færdig
-• Færre fejlede starter og hurtigere opdateringer
-• Rattvarme er grå på biler uden
+Nyt i 1.8.1:
+• Tryk på batteriet for at sætte ladegrænsen
+• Password-managere kan nu gemme og udfylde dit login
+• Viser, om bilen er låst
+• Knappen "Send log" under Om, så vi kan hjælpe med fejl

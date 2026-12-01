@@ -30,3 +30,6 @@ keystore.properties
 svn-ignore.txt
 .svn/
 .agent/
+
+# Claude Code worktrees
+.claude/worktrees/

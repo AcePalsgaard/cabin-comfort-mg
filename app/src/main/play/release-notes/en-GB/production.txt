@@ -1,3 +1,2 @@
-What's new in 1.8.2:
-• Stops the heating or cooling sooner when you get into the car
-• Clearer lock symbol: green when the car is unlocked
+What's new in 1.8.3:
+• Also stops when the car is switched on, even if the doors are locked

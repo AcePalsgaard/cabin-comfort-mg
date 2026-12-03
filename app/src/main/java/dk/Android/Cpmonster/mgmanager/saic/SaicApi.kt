@@ -181,6 +181,7 @@ class SaicApi(
 
     private fun parseStatus(data: JSONObject?): VehicleStatus {
         val b = data?.optJSONObject("basicVehicleStatus")
+        logRawStatus(data, b)
         fun int(key: String): Int? = b?.takeIf { it.has(key) && !it.isNull(key) }?.optInt(key)
         fun temp(key: String): Int? = int(key)?.takeIf { it in -60..80 }
         return VehicleStatus(
@@ -191,6 +192,19 @@ class SaicApi(
             engineStatus = int("engineStatus"),
             handBrake = int("handBrake"),
         )
+    }
+
+    /**
+     * The car's whole basic status, so "Send log" shows which field changes when the car is switched
+     * on (03-12-2026: engineStatus stayed 0). Only when it changed since last time, to keep the log
+     * small. basicVehicleStatus has no position; the GPS object next to it is only listed by name.
+     */
+    private fun logRawStatus(data: JSONObject?, b: JSONObject?) {
+        val raw = b?.toString() ?: return
+        if (raw == lastRawStatus) return
+        lastRawStatus = raw
+        val others = data!!.keys().asSequence().filter { it != "basicVehicleStatus" }.toList()
+        dk.Android.Cpmonster.mgmanager.diag.AppLog.i("SaicApi", "basicVehicleStatus: $raw (also: $others)")
     }
 
     /** Port of execute_api_call_with_event_id: repeat with the server's event-id until data arrives. */
@@ -365,6 +379,8 @@ class SaicApi(
         /** The vehicle config is logged once per app start. */
         @Volatile private var configLogged = false
 
+        /** Last basic status written to the log (shared: a new SaicApi is made after each login). */
+        @Volatile private var lastRawStatus: String? = null
         const val JSON = "application/json"
         const val FORM = "application/x-www-form-urlencoded"
         /** "Too frequent operations. Please use the physical key to restart the vehicle…" */

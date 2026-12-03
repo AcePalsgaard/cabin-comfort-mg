@@ -1,3 +1,2 @@
-Nyt i 1.8.2:
-• Stopper varme eller køling hurtigere, når du sætter dig ind i bilen
-• Tydeligere låsesymbol: grønt, når bilen er låst op
+Nyt i 1.8.3:
+• Stopper også, når bilen bliver tændt, selv om dørene er låst

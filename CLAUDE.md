@@ -50,12 +50,12 @@ Every session: read this section first. Before ending a session where something 
 
 **Where we are** (03-12-2026)
 
-- Latest release: 1.8.2 (versionCode 13) in open testing and production (full rollout, 03-12-2026). "Car in use" stop now uses live status and alarm-clock alarms (OnePlus delayed exact alarms ~4 min); one-time "Allow exact timing" dialog; green unlocked badge.
-- 1.8.1 (12) added login autofill; 1.8 (11) charge limit.
+- Latest release: 1.8.3 (versionCode 14) in open testing and production (full rollout, 03-12-2026). "In use" = unlocked OR engineStatus 1 (handBrake dropped: real MG4 says 0 when parked); app logs the whole `basicVehicleStatus` when it changes.
+- 1.8.2 (13): "car in use" stop uses live status and alarm-clock alarms (OnePlus delayed exact alarms ~4 min); "Allow exact timing" dialog; green unlocked badge. 1.8.1 (12) login autofill; 1.8 (11) charge limit.
 
 **Next**
 
-- Idea: real MG4 reports `handBrake=0` when parked and `engine=0` during remote A/C, so `engine==1` alone could count as "in use" (`CarUse.inUse` in `data/db/Entities.kt`).
+- (nothing open — add tasks, bugs and ideas here)
 
 **Decisions / notes**
 

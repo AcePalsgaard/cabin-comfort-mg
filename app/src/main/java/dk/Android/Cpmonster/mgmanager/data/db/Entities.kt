@@ -69,7 +69,7 @@ data class VehicleState(
     val lockStatus: Int? = null,
     /** basicVehicleStatus: engineStatus 1 = running (EV: ready to drive). */
     val engineStatus: Int? = null,
-    /** basicVehicleStatus: handBrake 1 = on. */
+    /** basicVehicleStatus: handBrake 1 = on. Not used: a real MG4 reports 0 when parked too. */
     val handBrake: Int? = null,
     val updatedAt: Long? = null,
 ) {
@@ -78,16 +78,18 @@ data class VehicleState(
     )
 
     /** Someone is using the car: see [CarUse.inUse]. */
-    val carInUse get() = CarUse.inUse(lockStatus, engineStatus, handBrake)
+    val carInUse get() = CarUse.inUse(lockStatus, engineStatus)
 }
 
 object CarUse {
     /**
      * The car is being used, so a climate session should stop sending to it. Remote A/C only
-     * starts on a locked car, so unlocked means someone opened it. Driving off may lock the
-     * doors again, so a running car with the hand brake off counts too. A running car that is
-     * locked and parked does not: that may be our own remote A/C. Unknown values never count.
+     * starts on a locked car, so unlocked means someone opened it. Switched on (engineStatus 1)
+     * counts too, also when the doors are locked again (driving off). Field test 03-12-2026 on a
+     * real MG4: engineStatus stays 0 while our own remote A/C runs and is 1 (powerMode 2) when the
+     * car is switched on; handBrake is 0 even when parked, so it can't tell parked from driving.
+     * Unknown values never count.
      */
-    fun inUse(lockStatus: Int?, engineStatus: Int?, handBrake: Int?): Boolean =
-        lockStatus == 0 || (engineStatus == 1 && handBrake == 0)
+    fun inUse(lockStatus: Int?, engineStatus: Int?): Boolean =
+        lockStatus == 0 || engineStatus == 1
 }

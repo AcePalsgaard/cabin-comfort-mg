@@ -1,8 +1,12 @@
 package dk.Android.Cpmonster.mgmanager.ui.home
 
 import android.Manifest
+import android.app.AlarmManager
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -20,6 +24,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +68,7 @@ import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.TireRepair
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Window
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
@@ -224,6 +230,19 @@ class HomeViewModel(private val c: AppContainer) : ViewModel() {
 
     fun accept(profile: Profile) = setActive(profile, true)
 
+    /** Show the "allow exact timing" dialog (once, never in guest mode). */
+    val askExactTiming = MutableStateFlow(false)
+
+    fun maybeAskExactTiming(canTimeExactly: Boolean) = viewModelScope.launch {
+        if (canTimeExactly || c.auth.isDemo() || c.settings.exactAlarmAsked()) return@launch
+        askExactTiming.value = true
+    }
+
+    fun exactTimingAnswered() = viewModelScope.launch {
+        askExactTiming.value = false
+        c.settings.setExactAlarmAsked()
+    }
+
     fun dismiss(profile: Profile) {
         dismissedFor.value = profile.id
     }
@@ -273,15 +292,49 @@ fun HomeScreen(
     val nextStart by viewModel.nextStart.collectAsStateWithLifecycle()
     val server by viewModel.server.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val canTimeExactly = {
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+    }
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         // A session may already be running – a status refresh re-posts its notification.
         if (granted) viewModel.refresh()
+        viewModel.maybeAskExactTiming(canTimeExactly())
     }
-    // The running-climate notification needs permission on Android 13+. Ask the first time it matters.
+    // The running-climate notification needs permission on Android 13+, and the checks during a
+    // run (is someone using the car?) need exact alarms. Ask the first time it matters, one at a time.
     val askForNotifications = {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        ) {
+            notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            viewModel.maybeAskExactTiming(canTimeExactly())
+        }
+    }
+    val askExact by viewModel.askExactTiming.collectAsStateWithLifecycle()
+    if (askExact) {
+        AlertDialog(
+            onDismissRequest = { viewModel.exactTimingAnswered() },
+            title = { Text("Allow exact timing?") },
+            text = {
+                Text(
+                    "While the A/C runs, the app checks if someone has got into the car and then stops. " +
+                        "Without \"Alarms & reminders\", Android may check too late.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.exactTimingAnswered()
+                    context.startActivity(
+                        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")),
+                    )
+                }) { Text("Allow") }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.exactTimingAnswered() }) { Text("Not now") }
+            },
+        )
     }
     val activeProfile = ui.profiles.firstOrNull { it.id == ui.activeId }
     val accent = (activeProfile ?: ui.suggestion)?.kind?.color() ?: MaterialTheme.colorScheme.primary
@@ -784,19 +837,25 @@ private fun BatteryBar(soc: Double) {
 /** Lit segments out of 10: rounded up, so any charge shows at least one. */
 internal fun batterySegments(soc: Double): Int = if (soc <= 0) 0 else kotlin.math.ceil(soc.coerceAtMost(100.0) / 10).toInt()
 
-/** Small padlock on the car icon. Unlocked is shown in the warning colour. */
+private val UnlockedGreen = Color(0xFF2E9E4F)
+
+/** Padlock on the car icon. Unlocked is shown in green. */
 @Composable
 private fun LockBadge(locked: Boolean, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
     Box(
-        modifier.size(18.dp).clip(CircleShape).background(if (locked) cs.surface else cs.error),
+        modifier
+            .size(22.dp)
+            .clip(CircleShape)
+            .background(if (locked) cs.surface else UnlockedGreen)
+            .border(1.5.dp, if (locked) cs.outline else cs.surface, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             if (locked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
             contentDescription = if (locked) "Doors locked" else "Doors unlocked",
-            tint = if (locked) cs.onSurfaceVariant else cs.onError,
-            modifier = Modifier.size(12.dp),
+            tint = if (locked) cs.onSurface else Color.White,
+            modifier = Modifier.size(14.dp),
         )
     }
 }

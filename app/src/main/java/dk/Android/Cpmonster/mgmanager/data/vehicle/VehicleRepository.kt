@@ -1,5 +1,6 @@
 package dk.Android.Cpmonster.mgmanager.data.vehicle
 
+import dk.Android.Cpmonster.mgmanager.diag.AppLog as Log
 import dk.Android.Cpmonster.mgmanager.data.db.VehicleDao
 import dk.Android.Cpmonster.mgmanager.data.db.VehicleState
 import dk.Android.Cpmonster.mgmanager.saic.CarConfig
@@ -19,6 +20,9 @@ import kotlinx.coroutines.supervisorScope
 
 /** Cached car type, temperatures and battery. Only ever updated from the background queue. */
 class VehicleRepository(private val dao: VehicleDao, val memory: CarMemory) {
+    private companion object {
+        const val TAG = "VehicleRepository"
+    }
 
     val state: Flow<VehicleState?> = dao.observe()
 
@@ -47,7 +51,11 @@ class VehicleRepository(private val dao: VehicleDao, val memory: CarMemory) {
         return loadVehicle(api, dao.get() ?: VehicleState()).also { dao.upsert(it) }.vin!!
     }
 
-    suspend fun refresh(api: SaicApi): VehicleState {
+    /**
+     * [live]: ask the car itself, not MG's cache. The cache isn't updated when someone unlocks or
+     * starts the car, so a running session must look live to see that the car is in use.
+     */
+    suspend fun refresh(api: SaicApi, live: Boolean = false): VehicleState {
         var st = dao.get() ?: VehicleState()
         if (st.vin == null || st.model == null || st.seatHeating == null || st.colorName == null ||
             st.steeringWheelHeat == null) {
@@ -60,7 +68,7 @@ class VehicleRepository(private val dao: VehicleDao, val memory: CarMemory) {
         return supervisorScope {
             val socCall = async { api.chargeState(vin) }
             try {
-                finishRefresh(api, vin, st) { socCall.await() }
+                finishRefresh(api, vin, st, live) { socCall.await() }
             } catch (e: Throwable) {
                 socCall.cancel()
                 throw e
@@ -68,27 +76,55 @@ class VehicleRepository(private val dao: VehicleDao, val memory: CarMemory) {
         }
     }
 
-    private suspend fun finishRefresh(api: SaicApi, vin: String, start: VehicleState, charge: suspend () -> ChargeState): VehicleState {
+    private suspend fun finishRefresh(
+        api: SaicApi,
+        vin: String,
+        start: VehicleState,
+        live: Boolean,
+        charge: suspend () -> ChargeState,
+    ): VehicleState {
         var st = start
-        // Cached status first – it doesn't wake the car.
-        var status = try {
-            api.vehicleStatusCached(vin)
-        } catch (e: SaicAuthException) {
-            throw e
-        } catch (e: SaicApiException) {
-            null
-        }
-        // Cache missing or without temperatures: ask the car itself.
-        if (status == null || status.exteriorTemp == null || status.interiorTemp == null) {
-            status = try {
+        var source = "cache"
+        val status = if (live) {
+            source = "live"
+            try {
                 api.vehicleStatus(vin)
             } catch (e: SaicAuthException) {
                 throw e
             } catch (e: SaicApiException) {
-                // Keep what the cache gave us, but let the queue retry.
-                status ?: throw e
+                // Car didn't answer: the cache is better than nothing, the next check tries again.
+                Log.w(TAG, "Live status failed (${e.message}), using cache")
+                source = "cache"
+                api.vehicleStatusCached(vin)
+            }
+        } else {
+            // Cached status first – it doesn't wake the car.
+            val cached = try {
+                api.vehicleStatusCached(vin)
+            } catch (e: SaicAuthException) {
+                throw e
+            } catch (e: SaicApiException) {
+                null
+            }
+            // Cache missing or without temperatures: ask the car itself.
+            if (cached == null || cached.exteriorTemp == null || cached.interiorTemp == null) {
+                try {
+                    api.vehicleStatus(vin).also { source = "live" }
+                } catch (e: SaicAuthException) {
+                    throw e
+                } catch (e: SaicApiException) {
+                    // Keep what the cache gave us, but let the queue retry.
+                    cached ?: throw e
+                }
+            } else {
+                cached
             }
         }
+        Log.i(
+            TAG,
+            "Status ($source): lock=${status.lockStatus} engine=${status.engineStatus} " +
+                "handBrake=${status.handBrake} climate=${status.remoteClimateStatus}",
+        )
         // Save temperatures first, so they show even if the battery call fails.
         st = st.copy(
             exteriorTemp = status.exteriorTemp ?: st.exteriorTemp,

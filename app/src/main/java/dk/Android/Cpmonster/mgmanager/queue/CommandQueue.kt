@@ -285,10 +285,12 @@ class CommandQueue(
     /**
      * Last line of defence: no command reaches a car someone is using (unlocked, or driving).
      * The saved status may be old (the car was parked and locked since), so look again before refusing.
+     * [live]: the command wasn't tapped by the user (next run, end of session), so someone may have
+     * got into the car meanwhile: always ask the car itself first, the cached status wouldn't show it.
      */
-    private suspend fun ensureCarNotInUse(api: SaicApi) {
-        if (vehicle.current()?.carInUse != true) return
-        val fresh = vehicle.refresh(api)
+    private suspend fun ensureCarNotInUse(api: SaicApi, live: Boolean) {
+        if (!live && vehicle.current()?.carInUse != true) return
+        val fresh = vehicle.refresh(api, live = true)
         afterRefresh(fresh)
         if (fresh.carInUse) throw CarInUseException()
     }
@@ -301,12 +303,12 @@ class CommandQueue(
         }
         val api = auth.authorizedApi()
         if (type == JobType.REFRESH_STATUS) {
-            afterRefresh(vehicle.refresh(api))
+            afterRefresh(vehicle.refresh(api, live = p.optBoolean(LIVE)))
             return
         }
         val vin = vehicle.ensureVin(api)
         if (type == JobType.CHARGE_LIMIT) return setChargeLimit(api, vin, p.getInt("percent"))
-        if (type != JobType.CHARGE_RESTORE) ensureCarNotInUse(api)
+        if (type != JobType.CHARGE_RESTORE) ensureCarNotInUse(api, live = p.optBoolean(LIVE))
         val command = when (type) {
             JobType.CLIMATE -> if (p.optBoolean("stop")) SaicCommands.stopClimate()
             else SaicCommands.climate(
@@ -384,6 +386,8 @@ class CommandQueue(
 
     companion object {
         private const val TAG = "CommandQueue"
+        /** Payload flag: look at the car's live status (not MG's cache) first. */
+        const val LIVE = "live"
 
         /** A steering wheel command the car never confirmed, on a car that doesn't report SWH=1. */
         fun steeringWheelUnanswered(type: JobType, e: SaicNetworkException, car: CarFeatures): Boolean =

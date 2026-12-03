@@ -135,6 +135,7 @@ class Car:
 class State:
     def __init__(self, args) -> None:
         self.car = Car(args.outside)
+        self.status_cache: dict | None = None  # last live status, like MG's vehicle/status/cache
         self.fail_rate = args.fail_rate
         self.slow = args.slow
         self.tokens: dict[str, float] = {}
@@ -290,7 +291,8 @@ def make_handler(state: State):
             /mock/old-software?on=1|0      - 1: A/C refused while plugged in but not charging (default 1)
             /mock/fail-rate?rate=0.15      - share of calls that fail on purpose
             /mock/silent-steering?on=1|0   - 1: steering wheel commands never confirmed (code 4), like a real MG4
-            /mock/use?state=parked|unlocked|driving - someone opens or drives the car (driving also stops remote A/C)
+            /mock/use?state=parked|unlocked|driving[&cache=1] - someone opens or drives the car (driving also stops
+                                           remote A/C). The cached status only follows after a live read, or with cache=1.
             """
             q = {k: v[0] for k, v in parse_qs(url.query).items()}
             if url.path == "/mock/reject-logins":
@@ -333,6 +335,9 @@ def make_handler(state: State):
                     state.car.use = st
                     if st == "driving":
                         state.car.climate_on = False  # the car takes over its own climate
+                    # ?cache=1: the car reports it at once (like it does when the official app asks).
+                    if q.get("cache") == "1":
+                        state.status_cache = None
                 log(f"MOCK: car {st}")
             elif url.path == "/mock/expire-tokens":
                 state.tokens.clear()
@@ -378,9 +383,14 @@ def make_handler(state: State):
             }]})
 
         def status_cache(self, q, body):
+            # Like MG: the cache only changes when the car itself is asked (live status), so
+            # unlocking or driving doesn't show here until then.
             with state.car.lock:
-                s = state.car.basic_status()
-            log(f"GET status (cached): outside {s['exteriorTemperature']}°, inside {s['interiorTemperature']}°")
+                if state.status_cache is None:
+                    state.status_cache = state.car.basic_status()
+                s = dict(state.status_cache)
+            log(f"GET status (cached): outside {s['exteriorTemperature']}°, inside {s['interiorTemperature']}°, "
+                f"lock {s['lockStatus']}")
             self.ok({"basicVehicleStatus": s, "statusTime": int(time.time()), "onlineStatus": 1})
 
         def status_live(self, q, body):
@@ -388,7 +398,9 @@ def make_handler(state: State):
                 return
             with state.car.lock:
                 s = state.car.basic_status()
-            log(f"GET status (live): outside {s['exteriorTemperature']}°, inside {s['interiorTemperature']}°")
+                state.status_cache = dict(s)
+            log(f"GET status (live): outside {s['exteriorTemperature']}°, inside {s['interiorTemperature']}°, "
+                f"lock {s['lockStatus']}")
             self.ok({"basicVehicleStatus": s, "statusTime": int(time.time())})
 
         def mgmt_data(self, q, body):

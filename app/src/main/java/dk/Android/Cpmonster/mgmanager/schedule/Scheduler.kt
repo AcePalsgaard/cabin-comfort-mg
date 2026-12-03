@@ -114,7 +114,13 @@ class ScheduleReceiver : BroadcastReceiver() {
         val done = goAsync()
         c.scope.launch {
             try {
-                if (intent.action == Scheduler.ACTION_START) c.scheduler.onAlarm() else c.scheduler.rearm()
+                if (intent.action == Scheduler.ACTION_START) {
+                    c.scheduler.onAlarm()
+                } else {
+                    c.scheduler.rearm()
+                    // A running A/C session's checks too: exact now that it's allowed.
+                    c.controller.resume()
+                }
             } finally {
                 done.finish()
             }

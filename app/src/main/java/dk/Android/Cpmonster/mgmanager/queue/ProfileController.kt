@@ -78,7 +78,7 @@ class ProfileController(
             now > a.sessionEndsAt + LATE_END_MS -> {
                 ClimateSession.cancelAlarms(context)
                 ClimateSession.clearAll(context)
-                queue.enqueue(JobType.REFRESH_STATUS)
+                queue.enqueue(JobType.REFRESH_STATUS, live())
             }
             now >= a.runEndsAt -> runEnded()
             else -> sessionChanged()
@@ -92,8 +92,10 @@ class ProfileController(
     suspend fun onCheck() = lock.withLock {
         val a = profiles.activeNow() ?: return@withLock
         ClimateSession.scheduleCheck(context, a)
-        queue.enqueue(JobType.REFRESH_STATUS)
+        queue.enqueue(JobType.REFRESH_STATUS, live())
     }
+
+    private fun live() = JSONObject().put(CommandQueue.LIVE, true)
 
     private suspend fun runEnded() {
         val a = profiles.activeNow() ?: return
@@ -112,7 +114,8 @@ class ProfileController(
         } else {
             profiles.nextRun()
             ClimateSession.clearPrompt(context)
-            apply(p)
+            // Not tapped by the user: the queue asks the car itself before sending.
+            apply(p, live = true)
             sessionChanged()
         }
     }
@@ -150,8 +153,9 @@ class ProfileController(
         ClimateSession.cancelAlarms(context)
         if (p != null) ClimateSession.showFinished(context, p) else ClimateSession.clearAll(context)
         // The car ends the A/C run by itself, but not seats or window heating (field test 26-11-2026:
-        // seats and both windows stayed on). Turn everything off, like Stop does.
-        queue.enqueue(JobType.CLIMATE, JSONObject().put("stop", true))
+        // seats and both windows stayed on). Turn everything off, like Stop does – unless the car
+        // turns out to be in use (live check first; the queue then drops the rest).
+        queue.enqueue(JobType.CLIMATE, live().put("stop", true))
         if (p != null) stopExtras(p, keep = null)
         queue.enqueueRestore()
         queue.enqueue(JobType.REFRESH_STATUS)
@@ -164,9 +168,9 @@ class ProfileController(
         ClimateSession.showOngoing(context, p, a, vehicle.current()?.interiorTemp)
     }
 
-    private suspend fun apply(profile: Profile) {
+    private suspend fun apply(profile: Profile, live: Boolean = false) {
         val car = vehicle.features()
-        val climate = JSONObject()
+        val climate = (if (live) live() else JSONObject())
             .put("tempIdx", car.temperatureIdx(profile.targetTemp))
             .put("chargeAssist", profile.chargeAssist)
         when {

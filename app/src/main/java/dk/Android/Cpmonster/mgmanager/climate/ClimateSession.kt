@@ -42,8 +42,11 @@ object ClimateSession {
     const val ACTION_STOP = "dk.Android.Cpmonster.mgmanager.STOP"
     const val ACTION_CHECK = "dk.Android.Cpmonster.mgmanager.CHECK"
 
-    /** During each run, look at the car's status at these points (ms after the run started). */
-    private val CHECK_AT = listOf(4 * 60_000L, ActiveProfile.RUN_MS - 2 * 60_000L)
+    /**
+     * During each run, ask the car (live) if someone is using it, at these points (ms after the
+     * run started). Not earlier than 3 min: right after the start the car may not have locked yet.
+     */
+    private val CHECK_AT = listOf(3 * 60_000L, 5 * 60_000L, ActiveProfile.RUN_MS - 2 * 60_000L)
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -88,7 +91,15 @@ object ClimateSession {
         val am = context.getSystemService(AlarmManager::class.java)
         val pi = pending(context, action)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()) {
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+            // Alarm-clock type: some phones (OnePlus/Oppo) hold back even exact alarms to a 5-minute
+            // grid (field test 03-12-2026: a check came 4 min late). They don't do that to alarm clocks.
+            // Shows the alarm icon while a session runs. Tapping it opens the app.
+            val show = openAppIntent(context)
+            if (show != null) {
+                am.setAlarmClock(AlarmManager.AlarmClockInfo(at, show), pi)
+            } else {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+            }
         } else {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         }

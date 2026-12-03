@@ -43,6 +43,16 @@ class SettingsRepositoryImpl(
         val CAR_COLOR = stringPreferencesKey("car_color")
         val CAR_PHOTO = longPreferencesKey("car_photo_at")
         val WHATS_NEW_SEEN = intPreferencesKey("whats_new_seen")
+        val EXACT_ALARM_ASKED = booleanPreferencesKey("exact_alarm_asked")
+    }
+
+    /** The user was asked once to allow exact timing (alarms & reminders); don't nag again. */
+    suspend fun exactAlarmAsked(): Boolean = dataStore.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .first()[PreferencesKeys.EXACT_ALARM_ASKED] == true
+
+    suspend fun setExactAlarmAsked() {
+        dataStore.edit { it[PreferencesKeys.EXACT_ALARM_ASKED] = true }
     }
 
     /** versionCode whose "What's new" was last shown (or skipped on a fresh install); null = never. */

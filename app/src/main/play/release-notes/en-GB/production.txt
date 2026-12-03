@@ -1,5 +1,3 @@
-What's new in 1.8.1:
-• Tap the battery to set the charge limit
-• Password managers can now save and fill your login
-• Shows if the car is locked
-• "Send log" button on the About screen, to help us fix problems
+What's new in 1.8.2:
+• Stops the heating or cooling sooner when you get into the car
+• Clearer lock symbol: green when the car is unlocked

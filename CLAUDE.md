@@ -48,15 +48,14 @@ Native Android app: an easy alternative to MG's iSMART app for heating/cooling t
 
 Every session: read this section first. Before ending a session where something changed, update it: replace "Where we are", move finished items out of "Next", add new open items. Keep it short — history belongs in git, not here.
 
-**Where we are** (01-12-2026)
+**Where we are** (03-12-2026)
 
-- Latest release: 1.8.1 (versionCode 12) in open testing and production (full rollout). Added login autofill for password managers.
-- 1.8 (11) added charge limit (tap battery on Home: 50/80/90/100).
-- Production track: 1.8.1 (12), promoted from beta 01-12-2026.
+- Latest release: 1.8.2 (versionCode 13) in open testing and production (full rollout, 03-12-2026). "Car in use" stop now uses live status and alarm-clock alarms (OnePlus delayed exact alarms ~4 min); one-time "Allow exact timing" dialog; green unlocked badge.
+- 1.8.1 (12) added login autofill; 1.8 (11) charge limit.
 
 **Next**
 
-- (nothing noted yet — add open tasks, bugs and ideas here)
+- Idea: real MG4 reports `handBrake=0` when parked and `engine=0` during remote A/C, so `engine==1` alone could count as "in use" (`CarUse.inUse` in `data/db/Entities.kt`).
 
 **Decisions / notes**
 
